@@ -54,9 +54,9 @@ namespace PhoenixAdult.Sites
                             scenePoster = $"{searchResult.SelectSingleText(".//img/@src").Replace("ps.", "pl.", StringComparison.OrdinalIgnoreCase)}",
                             javID = searchResult.SelectSingleText(".//div[@class='id']");
 
-                        if (!scenePoster.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                        if (!string.IsNullOrEmpty(scenePoster) && !scenePoster.StartsWith("http", StringComparison.OrdinalIgnoreCase))
                         {
-                            scenePoster = $"http:{scenePoster}";
+                            scenePoster = $"https:{scenePoster}";
                         }
 
                         var res = new RemoteSearchResult
@@ -76,7 +76,18 @@ namespace PhoenixAdult.Sites
                 }
                 else
                 {
-                    var sceneURL = new Uri(Helper.GetSearchBaseURL(siteNum) + data.SelectSingleText("//div[@id='video_title']//a/@href"));
+                    var sceneHref = data.SelectSingleText("//div[@id='video_title']//a/@href");
+                    if (string.IsNullOrEmpty(sceneHref))
+                    {
+                        continue;
+                    }
+
+                    if (sceneHref.StartsWith("//", StringComparison.Ordinal))
+                    {
+                        sceneHref = $"https:{sceneHref}";
+                    }
+
+                    var sceneURL = sceneHref.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? new Uri(sceneHref) : new Uri(Helper.GetSearchBaseURL(siteNum) + sceneHref);
                     var sceneID = new string[] { Helper.Encode(sceneURL.PathAndQuery) };
 
                     var searchResult = await Helper.GetSearchResultsFromUpdate(this, siteNum, sceneID, searchDate, cancellationToken).ConfigureAwait(false);
@@ -167,7 +178,7 @@ namespace PhoenixAdult.Sites
                         Name = actorName,
                     };
 
-                    result.People.Add(actor);
+                    result.AddActor(actor);
                 }
             }
 
@@ -196,7 +207,7 @@ namespace PhoenixAdult.Sites
             {
                 if (!img.StartsWith("http", StringComparison.OrdinalIgnoreCase))
                 {
-                    img = $"http:{img}";
+                    img = $"https:{img}";
                 }
 
                 result.Add(new RemoteImageInfo
@@ -209,10 +220,23 @@ namespace PhoenixAdult.Sites
             var sceneImages = sceneData.SelectNodesSafe("//div[@class='previewthumbs']/img");
             foreach (var sceneImage in sceneImages)
             {
-                img = $"{sceneImage.Attributes["src"].Value.Replace("-", "jp-", StringComparison.OrdinalIgnoreCase)}";
+                img = sceneImage.GetAttributeValue("src", string.Empty);
+                if (string.IsNullOrEmpty(img))
+                {
+                    continue;
+                }
+
+                // DMM thumbnails "xxx-1.jpg" have a full size version "xxxjp-1.jpg": only touch the file name, not the host.
+                var fileNameIndex = img.LastIndexOf('/') + 1;
+                var dashIndex = img.LastIndexOf('-');
+                if (dashIndex >= fileNameIndex)
+                {
+                    img = img.Substring(0, dashIndex) + "jp" + img.Substring(dashIndex);
+                }
+
                 if (!img.StartsWith("http", StringComparison.OrdinalIgnoreCase))
                 {
-                    img = $"http:{img}";
+                    img = $"https:{img}";
                 }
 
                 result.Add(new RemoteImageInfo

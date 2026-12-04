@@ -9,11 +9,21 @@ This metadata provider helps fill Jellyfin/Emby with information for your adult 
 ------------
 
 ## Install
-- Repository (Jellyfin only):
-  - Add to the list this URL `https://raw.githubusercontent.com/DirtyRacer1337/Jellyfin.Plugin.PhoenixAdult/master/manifest.json`
+Requires **Jellyfin 12.0 or newer**.
+
+- Repository:
+  - Dashboard → Plugins → Repositories → add `https://raw.githubusercontent.com/underdoux/Jellyfin_adult/main/manifest.json`
+  - Install **PhoenixAdult** from the Catalog and restart Jellyfin.
 - Manual:
-  - Download Archive from [Latest Release](https://github.com/DirtyRacer1337/Jellyfin.Plugin.PhoenixAdult/releases/latest)
-  - Follow the [Instruction](https://jellyfin.org/docs/general/server/plugins/index.html)
+  - Download the zip from the [Latest Release](https://github.com/underdoux/Jellyfin_adult/releases/latest)
+  - Extract it into `<jellyfin data>/plugins/PhoenixAdult/` and restart Jellyfin.
+- Sites behind Cloudflare (e.g. JAVLibrary) need [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr); set its URL in the plugin settings (default `http://localhost:8191/`).
+
+## Build & Release
+- Local: install the .NET 10 SDK and run `python3 built.py`. It builds the plugin, writes `dist/Jellyfin.Plugin.PhoenixAdult_<version>.zip` (merged DLL + `meta.json` only) and adds the version, with its MD5 checksum, to `manifest.json`.
+- CI: every push to `main` is built by `.github/workflows/build.yml`.
+- Release: bump `<AssemblyVersion>` in `Jellyfin.Plugin.PhoenixAdult/PhoenixAdult.csproj`, then run the **Release** workflow from the Actions tab. It publishes the GitHub Release and commits the updated `manifest.json`.
+- Site/actor/genre databases live in `data/`. The plugin ships a copy and the "Update Database" scheduled task refreshes it from this repository.
 
 ## Features
 - Scrapes any available Metadata, including:

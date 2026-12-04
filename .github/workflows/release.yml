@@ -1,77 +1,52 @@
-name: Build
+name: Release
+
+# Run manually from the Actions tab after bumping <AssemblyVersion> in PhoenixAdult.csproj.
+# Builds the plugin, publishes a GitHub Release with the zip and commits the updated manifest.json.
 on:
-  push:
-    branches:
-      - master
-    tags: ["v*"]
-    paths:
-      - Jellyfin.Plugin.PhoenixAdult/**
-      - .github/**
+  workflow_dispatch:
+    inputs:
+      changelog:
+        description: "Changelog for this version"
+        required: true
+        default: "Bug fixes"
+
+permissions:
+  contents: write
 
 jobs:
-  jellyfin:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Add msbuild to PATH
-        uses: microsoft/setup-msbuild@v2
-
-      - name: Build app for release
-        run: MSBuild -t:Restore,Build -p:RestorePackagesConfig=true -property:Configuration=Release
-
-      - name: Rename Files
-        run: ren Jellyfin.Plugin.PhoenixAdult/bin/Release/net8.0/PhoenixAdult.dll Jellyfin.Plugin.PhoenixAdult.dll && ren Jellyfin.Plugin.PhoenixAdult/bin/Release/net8.0/PhoenixAdult.pdb Jellyfin.Plugin.PhoenixAdult.pdb
-
-      - uses: vimtor/action-zip@v1
-        with:
-          files: Jellyfin.Plugin.PhoenixAdult/bin/Release/net8.0/Jellyfin.Plugin.PhoenixAdult.pdb Jellyfin.Plugin.PhoenixAdult/bin/Release/net8.0/Jellyfin.Plugin.PhoenixAdult.dll
-          dest: Jellyfin.Plugin.PhoenixAdult.zip
-
-      - uses: actions/upload-artifact@v4
-        with:
-          if-no-files-found: error
-          name: Jellyfin
-          retention-days: 90
-          path: Jellyfin.Plugin.PhoenixAdult.zip
-  emby:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Add msbuild to PATH
-        uses: microsoft/setup-msbuild@v2
-
-      - name: Build app for release
-        run: MSBuild -t:Restore,Build -p:RestorePackagesConfig=true -property:Configuration=Release.Emby
-
-      - name: Rename Files
-        run: ren Jellyfin.Plugin.PhoenixAdult/bin/Release.Emby/netstandard2.1/PhoenixAdult.dll ./Emby.Plugins.PhoenixAdult.dll && ren Jellyfin.Plugin.PhoenixAdult/bin/Release.Emby/netstandard2.1/PhoenixAdult.pdb ./Emby.Plugins.PhoenixAdult.pdb
-
-      - uses: vimtor/action-zip@v1
-        with:
-          files: Jellyfin.Plugin.PhoenixAdult/bin/Release.Emby/netstandard2.1/Emby.Plugins.PhoenixAdult.pdb Jellyfin.Plugin.PhoenixAdult/bin/Release.Emby/netstandard2.1/Emby.Plugins.PhoenixAdult.dll
-          dest: Emby.Plugins.PhoenixAdult.zip
-
-      - uses: actions/upload-artifact@v4
-        with:
-          if-no-files-found: error
-          name: Emby
-          retention-days: 90
-          path: Emby.Plugins.PhoenixAdult.zip
-  deploy:
+  release:
     runs-on: ubuntu-latest
-    needs: [jellyfin, emby]
     steps:
-      - name: Download all artifacts
-        uses: actions/download-artifact@v4
-
-      - uses: marvinpinto/action-automatic-releases@latest
+      - uses: actions/checkout@v7
         with:
-          repo_token: "${{ secrets.GITHUB_TOKEN }}"
-          automatic_release_tag: "nightly"
-          prerelease: true
-          title: "Development Build"
-          files: |
-            **/Jellyfin.Plugin.PhoenixAdult.zip
-            **/Emby.Plugins.PhoenixAdult.zip
+          ref: main
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build, package and update manifest
+        env:
+          CHANGELOG: ${{ github.event.inputs.changelog }}
+        run: python3 built.py --changelog "$CHANGELOG"
+
+      - name: Read version
+        id: version
+        run: echo "value=$(grep -oP '(?<=<AssemblyVersion>)[^<]+' Jellyfin.Plugin.PhoenixAdult/PhoenixAdult.csproj)" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGELOG: ${{ github.event.inputs.changelog }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: gh release create "v$VERSION" dist/*.zip --title "v$VERSION" --notes "$CHANGELOG" --target main
+
+      - name: Commit manifest
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest*.json
+          git commit -m "Release v$VERSION"
+          git push origin main

@@ -41,6 +41,9 @@ namespace PhoenixAdult.Helpers.Utils
                         Plugin.Instance.Configuration.ProxyPort,
                         Plugin.Instance.Configuration.ProxyLogin,
                         Plugin.Instance.Configuration.ProxyPassword));
+                    CloudflareHandler.ProxyUrl = $"socks5://{Plugin.Instance.Configuration.ProxyHost}:{Plugin.Instance.Configuration.ProxyPort}";
+                    CloudflareHandler.ProxyUsername = Plugin.Instance.Configuration.ProxyLogin;
+                    CloudflareHandler.ProxyPassword = Plugin.Instance.Configuration.ProxyPassword;
                 }
 
                 Proxy = new HttpToSocks5Proxy(proxy.ToArray());

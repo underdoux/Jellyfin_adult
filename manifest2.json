@@ -1,19 +1,11 @@
 [
     {
-        "category": "Metadata",
-        "guid": "8f97371f-8617-463c-9859-a33072182494",
+        "guid": "dc40637f-6ebd-4a34-b8a1-8799629120cf",
         "name": "PhoenixAdult",
-        "description": "This metadata provider helps fill Jellyfin/Emby with information for your adult videos by pulling from the original site.",
-        "owner": "DirtyRacer",
-        "overview": "Manage Your Adult Videos in Jellyfin/Emby",
-        "versions": [
-            {
-                "changelog": "Added Latest Jellyfin Support (10.8.0); Added Latest Emby Support (4.7); Minor Changes",
-                "targetAbi": "10.8.0.0",
-                "sourceUrl": "https://github.com/underdoux/Jellyfin_adult/raw/main/Jellyfin.Plugin.PhoenixAdult.zip",
-                "timestamp": "2022-06-21T21:24:12Z",
-                "version": "2.7.0.47"
-            }
-        ]
+        "description": "This metadata provider helps fill Jellyfin with information for your adult videos by pulling from the original site.",
+        "overview": "Manage Your Adult Videos in Jellyfin",
+        "owner": "underdoux",
+        "category": "Metadata",
+        "versions": []
     }
 ]

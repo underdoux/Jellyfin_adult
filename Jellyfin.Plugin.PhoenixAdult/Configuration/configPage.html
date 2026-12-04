@@ -4,7 +4,7 @@
     <title>PhoenixAdult</title>
 </head>
 <body>
-    <div id="phoenixAdultConfigurationPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-button,emby-checkbox">
+    <div id="phoenixAdultConfigurationPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
         <div data-role="content">
             <div class="content-primary">
                 <h1>PhoenixAdult</h1>
@@ -126,70 +126,53 @@
             </div>
         </div>
         <script type="text/javascript">
-            var phoenixAdultConfig = {
-                pluginUniqueId: 'dc40637f-6ebd-4a34-b8a1-8799629120cf'
-            };
+            (function () {
+                var pluginUniqueId = 'dc40637f-6ebd-4a34-b8a1-8799629120cf';
+                var textFields = ['FlareSolverrURL', 'ProxyHost', 'ProxyLogin', 'ProxyPassword', 'DefaultSiteName', 'MetadataAPIToken'];
+                var checkFields = ['DisableCaching', 'DisableSSLCheck', 'ProxyEnable', 'UseFilePath', 'UseMetadataAPI', 'DisableActors', 'DisableGenres', 'DisableImageValidation', 'DisableImageSize', 'DisableAutoIdentify'];
+                var selectFields = ['PreferedActorNameSource', 'JAVActorNamingStyle', 'GenresSortingStyle'];
 
-            $('#DisableImageValidation').on('change', function () {
-                $('#DisableImageSize').prop('disabled', $('#DisableImageValidation').prop('checked'));
-            });
+                function field(id) {
+                    return document.querySelector('#' + id);
+                }
 
-            $('#phoenixAdultConfigurationPage').on('pageshow', function () {
-                Dashboard.showLoadingMsg();
-                ApiClient.getPluginConfiguration(phoenixAdultConfig.pluginUniqueId).then(function (config) {
-                    $('#FlareSolverrURL').val(config.FlareSolverrURL).change();
-                    $('#DisableCaching').prop('checked', config.DisableCaching);
-                    $('#DisableSSLCheck').prop('checked', config.DisableSSLCheck);
-                    $('#ProxyEnable').prop('checked', config.ProxyEnable);
-                    $('#ProxyHost').val(config.ProxyHost).change();
-                    $('#ProxyPort').val(config.ProxyPort).change();
-                    $('#ProxyLogin').val(config.ProxyLogin).change();
-                    $('#ProxyPassword').val(config.ProxyPassword).change();
-                    $('#UseFilePath').prop('checked', config.UseFilePath);
-                    $('#DefaultSiteName').val(config.DefaultSiteName).change();
-                    $('#UseMetadataAPI').prop('checked', config.UseMetadataAPI);
-                    $('#MetadataAPIToken').val(config.MetadataAPIToken).change();
-                    $('#DisableActors').prop('checked', config.DisableActors);
-                    $('#DisableGenres').prop('checked', config.DisableGenres);
-                    $('#DisableImageValidation').prop('checked', config.DisableImageValidation);
-                    $('#DisableImageSize').prop('checked', config.DisableImageSize);
-                    $('#DisableAutoIdentify').prop('checked', config.DisableAutoIdentify);
-                    $('#PreferedActorNameSource').val(config.PreferedActorNameSource).change();
-                    $('#JAVActorNamingStyle').val(config.JAVActorNamingStyle).change();
-                    $('#GenresSortingStyle').val(config.GenresSortingStyle).change();
-                    Dashboard.hideLoadingMsg();
-                });
-            });
+                function updateImageSizeState() {
+                    field('DisableImageSize').disabled = field('DisableImageValidation').checked;
+                }
 
-            $('#phoenixAdultConfigForm').on('submit', function () {
-                Dashboard.showLoadingMsg();
-                ApiClient.getPluginConfiguration(phoenixAdultConfig.pluginUniqueId).then(function (config) {
-                    config.FlareSolverrURL = $('#FlareSolverrURL').val();
-                    config.DisableCaching = $('#DisableCaching').prop('checked');
-                    config.DisableSSLCheck = $('#DisableSSLCheck').prop('checked');
-                    config.ProxyEnable = $('#ProxyEnable').prop('checked');
-                    config.ProxyHost = $('#ProxyHost').val();
-                    config.ProxyPort = $('#ProxyPort').val();
-                    config.ProxyLogin = $('#ProxyLogin').val();
-                    config.ProxyPassword = $('#ProxyPassword').val();
-                    config.UseFilePath = $('#UseFilePath').prop('checked');
-                    config.DefaultSiteName = $('#DefaultSiteName').val();
-                    config.MetadataAPIToken = $('#MetadataAPIToken').val();
-                    config.UseMetadataAPI = $('#UseMetadataAPI').prop('checked');
-                    config.DisableActors = $('#DisableActors').prop('checked');
-                    config.DisableGenres = $('#DisableGenres').prop('checked');
-                    config.DisableImageValidation = $('#DisableImageValidation').prop('checked');
-                    config.DisableImageSize = $('#DisableImageSize').prop('checked');
-                    config.DisableAutoIdentify = $('#DisableAutoIdentify').prop('checked');
-                    config.PreferedActorNameSource = $('#PreferedActorNameSource').val();
-                    config.JAVActorNamingStyle = $('#JAVActorNamingStyle').val();
-                    config.GenresSortingStyle = $('#GenresSortingStyle').val();
-                    ApiClient.updatePluginConfiguration(phoenixAdultConfig.pluginUniqueId, config).then(function (result) {
-                        Dashboard.processPluginConfigurationUpdateResult(result);
+                field('DisableImageValidation').addEventListener('change', updateImageSizeState);
+
+                document.querySelector('#phoenixAdultConfigurationPage').addEventListener('pageshow', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginUniqueId).then(function (config) {
+                        textFields.forEach(function (id) { field(id).value = config[id] || ''; });
+                        checkFields.forEach(function (id) { field(id).checked = !!config[id]; });
+                        selectFields.forEach(function (id) { field(id).value = config[id]; });
+                        field('ProxyPort').value = config.ProxyPort || 0;
+                        updateImageSizeState();
+                        Dashboard.hideLoadingMsg();
+                    }).catch(function () {
+                        Dashboard.hideLoadingMsg();
                     });
                 });
-                return false;
-            });
+
+                document.querySelector('#phoenixAdultConfigForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginUniqueId).then(function (config) {
+                        textFields.forEach(function (id) { config[id] = field(id).value.trim(); });
+                        checkFields.forEach(function (id) { config[id] = field(id).checked; });
+                        selectFields.forEach(function (id) { config[id] = field(id).value; });
+                        config.ProxyPort = parseInt(field('ProxyPort').value, 10) || 0;
+                        return ApiClient.updatePluginConfiguration(pluginUniqueId, config);
+                    }).then(function (result) {
+                        Dashboard.processPluginConfigurationUpdateResult(result);
+                    }).catch(function () {
+                        Dashboard.hideLoadingMsg();
+                    });
+                    return false;
+                });
+            })();
         </script>
     </div>
 </body>

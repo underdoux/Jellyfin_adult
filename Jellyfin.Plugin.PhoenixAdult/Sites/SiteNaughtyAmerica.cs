@@ -157,7 +157,7 @@ namespace PhoenixAdult.Sites
                     res.ImageUrl = $"https:" + actorPhoto;
                 }
 
-                result.People.Add(res);
+                result.AddActor(res);
             }
 
             return result;

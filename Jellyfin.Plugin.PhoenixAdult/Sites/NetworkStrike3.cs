@@ -129,7 +129,7 @@ namespace PhoenixAdult.Sites
                     actor.ImageUrl = (string)actorLink["images"]["listing"].First()["highdpi"]["double"];
                 }
 
-                result.People.Add(actor);
+                result.AddActor(actor);
             }
 
             return result;

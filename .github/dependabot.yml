@@ -3,4 +3,15 @@ updates:
   - package-ecosystem: nuget
     directory: "/"
     schedule:
-      interval: "daily"
+      interval: "weekly"
+    ignore:
+      # These must match the versions shipped by the Jellyfin server the plugin targets.
+      - dependency-name: "Jellyfin.Controller"
+      - dependency-name: "SkiaSharp"
+      - dependency-name: "Microsoft.Extensions.Http"
+      - dependency-name: "MediaBrowser.Server.Core"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: "weekly"

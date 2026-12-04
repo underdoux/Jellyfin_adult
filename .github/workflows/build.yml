@@ -1,0 +1,48 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Jellyfin.Plugin.PhoenixAdult/**"
+      - "data/**"
+      - ".github/workflows/**"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  jellyfin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build (Release)
+        run: dotnet build Jellyfin.Plugin.PhoenixAdult/PhoenixAdult.csproj --configuration Release
+
+      - name: Package
+        run: python3 built.py --skip-build --no-manifest
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Jellyfin.Plugin.PhoenixAdult
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  emby:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build (Release.Emby)
+        run: dotnet build Jellyfin.Plugin.PhoenixAdult/PhoenixAdult.csproj --configuration Release.Emby

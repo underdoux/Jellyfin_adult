@@ -144,7 +144,7 @@ namespace PhoenixAdult.Sites
                                 Name = actorName,
                             };
 
-                            result.People.Add(actor);
+                            result.AddActor(actor);
                         }
 
                         break;

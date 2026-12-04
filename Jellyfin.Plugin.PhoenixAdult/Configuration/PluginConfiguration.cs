@@ -117,13 +117,13 @@ namespace PhoenixAdult.Configuration
         {
             var configuration = Plugin.Instance.Configuration;
 
-            configuration.DefaultSiteName = configuration.DefaultSiteName.Trim();
-            configuration.FlareSolverrURL = configuration.FlareSolverrURL.Trim();
-            configuration.MetadataAPIToken = configuration.MetadataAPIToken.Trim();
+            configuration.DefaultSiteName = configuration.DefaultSiteName?.Trim() ?? string.Empty;
+            configuration.FlareSolverrURL = configuration.FlareSolverrURL?.Trim() ?? string.Empty;
+            configuration.MetadataAPIToken = configuration.MetadataAPIToken?.Trim() ?? string.Empty;
 
-            configuration.ProxyHost = configuration.ProxyHost.Trim();
-            configuration.ProxyLogin = configuration.ProxyLogin.Trim();
-            configuration.ProxyPassword = configuration.ProxyPassword.Trim();
+            configuration.ProxyHost = configuration.ProxyHost?.Trim() ?? string.Empty;
+            configuration.ProxyLogin = configuration.ProxyLogin?.Trim() ?? string.Empty;
+            configuration.ProxyPassword = configuration.ProxyPassword?.Trim() ?? string.Empty;
 
             Plugin.Instance.SaveConfiguration(configuration);
         }

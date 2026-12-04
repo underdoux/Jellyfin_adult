@@ -44,7 +44,7 @@ namespace PhoenixAdult.Helpers
 
 #if __EMBY__
 #else
-                if (string.IsNullOrEmpty(newPeople.Type.ToString()))
+                if (newPeople.Type == PersonKind.Unknown)
                 {
                     newPeople.Type = PersonKind.Actor;
                 }

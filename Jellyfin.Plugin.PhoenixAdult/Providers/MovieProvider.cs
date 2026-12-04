@@ -25,7 +25,7 @@ namespace PhoenixAdult.Providers
     {
         public MovieProvider()
         {
-            Database.LoadAll();
+            Database.EnsureLoaded();
         }
 
         public string Name => Plugin.Instance.Name;
@@ -268,7 +268,7 @@ namespace PhoenixAdult.Providers
                         }, cancellationToken).ConfigureAwait(false);
                 }
 
-                if (res != null)
+                if (res?.Item != null && (!string.IsNullOrEmpty(res.Item.Name) || !string.IsNullOrEmpty(res.Item.OriginalTitle)))
                 {
                     result.HasMetadata = true;
                     result.Item = (Movie)res.Item;
@@ -280,7 +280,7 @@ namespace PhoenixAdult.Providers
                     result.Item.OfficialRating = "XXX";
                     result.Item.ProviderIds.Update(this.Name, sceneID[this.Name]);
 
-                    result.Item.Name = HttpUtility.HtmlDecode(result.Item.Name).Trim();
+                    result.Item.Name = HttpUtility.HtmlDecode(result.Item.Name ?? string.Empty).Trim();
 
                     if (!string.IsNullOrEmpty(result.Item.Overview))
                     {
