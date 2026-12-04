@@ -172,6 +172,8 @@ The above is a reference list. Please see [the manualsearch doc](./manualsearch.
   - Female Fake Taxi
   - Public Agent
 + #### FamilyHookups | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*
++ #### FANZA (DMM) | *[Limited](./manualsearch.md#limited-search)* - **SceneID only** - **SceneID (in form of JAVID)** - Official Japanese metadata, needs a FANZA API ID and affiliate ID in the plugin settings
+  - DMM
 + #### FemdomEmpire / Feminized | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*
 + #### Gender X | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*
 + #### GirlfriendsFilms | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*
@@ -188,7 +190,7 @@ The above is a reference list. Please see [the manualsearch doc](./manualsearch.
 + #### HentaiPros | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*
 + #### Heyzo | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*
 + #### Immoral Live | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*
-+ #### JAV (via JavLibrary) | *[Limited](./manualsearch.md#limited-search)* - **SceneID only** - **SceneID (in form of JAVID)**
++ #### JAV (tries R18Dev, then FANZA, then JAVLibrary) | *[Limited](./manualsearch.md#limited-search)* - **SceneID only** - **SceneID (in form of JAVID)**
 + #### JulesJordan Network | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*  **Movies Not Supported**
   - GirlGirl
   - JulesJordan
@@ -518,7 +520,8 @@ The above is a reference list. Please see [the manualsearch doc](./manualsearch.
   - VR Channel PornPortal
 + #### PropertySex | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*
 + #### PureTaboo | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*
-+ #### R18 | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)* - **SceneID (in form of JAVID)**
++ #### R18 | **Offline** (r18.com has shut down, use R18Dev)
++ #### R18Dev | *[Limited](./manualsearch.md#limited-search)* - **SceneID only** - **SceneID (in form of JAVID)** - English metadata from r18.dev, no FlareSolverr needed
 + #### Reality Kings Network | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*
   - 40 Inch Plus
   - 8th Street Latinas

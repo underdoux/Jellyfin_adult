@@ -68,6 +68,15 @@
                         <label class="inputLabel inputLabelUnfocused" for="MetadataAPIToken">MetadataAPI Token</label>
                         <input id="MetadataAPIToken" name="MetadataAPIToken" type="password" is="emby-input" />
                     </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="DMMApiID">FANZA (DMM) API ID</label>
+                        <input id="DMMApiID" name="DMMApiID" type="password" is="emby-input" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="DMMAffiliateID">FANZA (DMM) Affiliate ID</label>
+                        <input id="DMMAffiliateID" name="DMMAffiliateID" type="text" is="emby-input" />
+                        <div class="fieldDescription">Optional. Official Japanese JAV metadata. Get both IDs at affiliate.dmm.com/api; the affiliate ID must end in -990 to -999.</div>
+                    </div>
                     <div class="checkboxContainer checkboxContainer-withDescripton">
                         <label class="emby-checkbox-label">
                             <input id="DisableActors" name="DisableActors" type="checkbox" is="emby-checkbox" />
@@ -128,7 +137,7 @@
         <script type="text/javascript">
             (function () {
                 var pluginUniqueId = 'dc40637f-6ebd-4a34-b8a1-8799629120cf';
-                var textFields = ['FlareSolverrURL', 'ProxyHost', 'ProxyLogin', 'ProxyPassword', 'DefaultSiteName', 'MetadataAPIToken'];
+                var textFields = ['FlareSolverrURL', 'ProxyHost', 'ProxyLogin', 'ProxyPassword', 'DefaultSiteName', 'MetadataAPIToken', 'DMMApiID', 'DMMAffiliateID'];
                 var checkFields = ['DisableCaching', 'DisableSSLCheck', 'ProxyEnable', 'UseFilePath', 'UseMetadataAPI', 'DisableActors', 'DisableGenres', 'DisableImageValidation', 'DisableImageSize', 'DisableAutoIdentify'];
                 var selectFields = ['PreferedActorNameSource', 'JAVActorNamingStyle', 'GenresSortingStyle'];
 

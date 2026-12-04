@@ -49,6 +49,9 @@ namespace PhoenixAdult.Configuration
             this.UseMetadataAPI = true;
             this.MetadataAPIToken = string.Empty;
 
+            this.DMMApiID = string.Empty;
+            this.DMMAffiliateID = string.Empty;
+
             this.DisableActors = false;
             this.DisableGenres = false;
             this.DisableImageValidation = false;
@@ -94,6 +97,10 @@ namespace PhoenixAdult.Configuration
 
         public string MetadataAPIToken { get; set; }
 
+        public string DMMApiID { get; set; }
+
+        public string DMMAffiliateID { get; set; }
+
         public bool DisableActors { get; set; }
 
         public bool DisableGenres { get; set; }
@@ -120,6 +127,8 @@ namespace PhoenixAdult.Configuration
             configuration.DefaultSiteName = configuration.DefaultSiteName?.Trim() ?? string.Empty;
             configuration.FlareSolverrURL = configuration.FlareSolverrURL?.Trim() ?? string.Empty;
             configuration.MetadataAPIToken = configuration.MetadataAPIToken?.Trim() ?? string.Empty;
+            configuration.DMMApiID = configuration.DMMApiID?.Trim() ?? string.Empty;
+            configuration.DMMAffiliateID = configuration.DMMAffiliateID?.Trim() ?? string.Empty;
 
             configuration.ProxyHost = configuration.ProxyHost?.Trim() ?? string.Empty;
             configuration.ProxyLogin = configuration.ProxyLogin?.Trim() ?? string.Empty;

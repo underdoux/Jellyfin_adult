@@ -26,7 +26,8 @@ namespace PhoenixAdult.Sites
             }
 
             var provider = new MovieProvider();
-            var siteList = new List<string> { "JAVLibrary", "R18" };
+            // r18.dev first (English, no Cloudflare), then the official FANZA API (only when configured), then JAVLibrary (needs FlareSolverr).
+            var siteList = new List<string> { "R18Dev", "FANZA", "JAVLibrary" };
 
             foreach (var site in siteList)
             {

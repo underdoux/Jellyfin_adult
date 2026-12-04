@@ -762,6 +762,13 @@
     "51": {
       "0": [ "Data18", "http://www.data18.com", "/search/?k=" ],
     },
+    "52": {
+      "0": [ "R18Dev", "https://r18.dev", "/videos/vod/movies/detail/-/dvd_id=" ],
+    },
+    "53": {
+      "0": [ "FANZA", "https://www.dmm.co.jp", "https://api.dmm.com/affiliate/v3/ItemList" ],
+      "1": [ "DMM" ],
+    },
   },
   "SiteIDList": {
     "0": "Network1service",
@@ -816,6 +823,8 @@
     "49": "SiteClips4Sale",
     "50": "SiteManyVids",
     "51": "SiteData18",
+    "52": "NetworkR18Dev",
+    "53": "NetworkDMM",
   },
   "Abbrieviations": {
     "^18og": "18OnlyGirls",

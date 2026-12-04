@@ -10,7 +10,7 @@ A Jellyfin metadata provider for adult videos. It fills in titles, summaries, st
 
 ## Requirements
 - **Jellyfin 12.0 or newer.** Older servers (10.x) are not supported by this build.
-- Optional: [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) for sites behind Cloudflare, such as JAVLibrary.
+- Optional: [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) for sites behind Cloudflare, such as JAVLibrary. Not needed for R18Dev or FANZA.
 
 ## Install
 
@@ -40,13 +40,14 @@ Dashboard → **Plugins** → **PhoenixAdult**.
 | Use file path | Also look at folder names to find the site, e.g. `Blacked/2018-12-11 - The Real Thing.mp4`. |
 | Default site name | Site to assume when the file name does not start with one. |
 | MetadataAPI token | Token for [metadataapi.net](https://metadataapi.net), used as a fallback when no site matches. |
+| FANZA (DMM) API ID / Affiliate ID | Optional. Enables the official FANZA source for JAV (Japanese titles, genres and names). Register at [affiliate.dmm.com/api](https://affiliate.dmm.com/api/); the affiliate ID must end in `-990` to `-999`. |
 | Disable actors / genres | Skip performers or genres. |
 | Disable image validation / size | Skip checking that images exist and reading their size (faster, less accurate). |
 | Disable auto identify | Only use matches you pick yourself via *Identify*. |
 | Actor name source, JAV naming style, genre sorting | How names and genres are cleaned up. |
 
-### FlareSolverr (for JAVLibrary)
-JAVLibrary answers plain requests with a Cloudflare challenge. Run FlareSolverr next to Jellyfin, for example with Docker:
+### FlareSolverr (only for JAVLibrary)
+JAV files are matched through R18Dev and FANZA first, and neither needs FlareSolverr. Only JAVLibrary, the last fallback, answers plain requests with a Cloudflare challenge. Run FlareSolverr next to Jellyfin, for example with Docker:
 
 ```
 docker run -d --name flaresolverr -p 8191:8191 --restart unless-stopped ghcr.io/flaresolverr/flaresolverr:latest
@@ -91,18 +92,24 @@ Examples:
 - `Babes - 3075191 - Give In to Desire` (from `https://www.babes.com/scene/3075191/1`)
 
 ### JAV
-Name the file after its JAV ID. The plugin recognises it on its own and searches JAVLibrary:
-- `ABC-123.mp4`
-- `JAV ABC-123.mp4`
-- `JAVLibrary ABC-123.mp4` (forces JAVLibrary)
+Name the file after its JAV ID. The plugin recognises it on its own and tries these sources in order, stopping at the first exact match:
+
+| Source | Language | Needs |
+|---|---|---|
+| R18Dev ([r18.dev](https://r18.dev)) | English | Nothing |
+| FANZA (official DMM API) | Japanese | API ID and affiliate ID in the settings, skipped otherwise |
+| JAVLibrary | English | FlareSolverr |
+
+- `ABC-123.mp4` or `JAV ABC-123.mp4` (automatic)
+- `R18Dev ABC-123.mp4`, `FANZA ABC-123.mp4` or `JAVLibrary ABC-123.mp4` (force one source, e.g. FANZA for Japanese titles)
 
 ## Supported sites
-See the [site list](./docs/sitelist.md). R18.com has shut down, so JAV matching goes through JAVLibrary.
+See the [site list](./docs/sitelist.md). R18.com has shut down; its replacement here is R18Dev.
 
 ## Troubleshooting
 - **Plugin missing from the Catalog**: check the repository URL above, and that the server runs Jellyfin 12.0 or newer.
 - **"Checksum didn't match" on install**: the release zip and `manifest.json` are out of step. Publish again with the Release workflow.
-- **Nothing found for JAV files**: make sure FlareSolverr is running and reachable from Jellyfin.
+- **Nothing found for JAV files**: check the file is named after the JAV ID (`ABC-123`). For titles only on JAVLibrary, make sure FlareSolverr is running and reachable from Jellyfin.
 - **Logs**: Dashboard → **Logs**, and search for `PhoenixAdult`.
 
 ## Development
