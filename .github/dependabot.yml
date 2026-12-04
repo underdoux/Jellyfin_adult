@@ -10,6 +10,10 @@ updates:
       - dependency-name: "SkiaSharp"
       - dependency-name: "Microsoft.Extensions.Http"
       - dependency-name: "MediaBrowser.Server.Core"
+      # 1.4+ honours Cache-Control (no-cache / max-age=0), which defeats the plugin's
+      # short response cache and multiplies requests to Cloudflare-protected sites.
+      - dependency-name: "HttpClient.Caching"
+        versions: [">=1.4.0"]
 
   - package-ecosystem: github-actions
     directory: "/"
