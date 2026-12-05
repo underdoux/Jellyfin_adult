@@ -119,7 +119,7 @@ Dashboard → **Plugins** → **PhoenixAdult** → **Run Self Test**, or Dashboa
 3. **Sources**: it fetches `SSIS-001` with the automatic JAV search and with each source on its own: search, then metadata, then images.
 4. **Your files**: in the libraries that use PhoenixAdult only, it tries to match the 5 newest movies the plugin has not matched yet, and logs what each would match.
 
-The task ends as **Failed** when something stops the plugin from working: no database, not enabled in any movie library, or the JAV search finds nothing. One source failing on its own only gives a warning. The plugin settings page lists the results of the last run; they are also in Dashboard → **Logs**, on lines starting with `[SelfTest]`:
+The task ends as **Failed** when something stops the plugin from working: no database, not enabled in any movie library, or the JAV search finds nothing. One source failing on its own only gives a warning. The plugin settings page lists the results of the last run, without file names or folder paths because every signed-in user can read the plugin settings. The full results, file names included, are in Dashboard → **Logs** (admins only), on lines starting with `[SelfTest]`:
 
 ```
 [SelfTest] OK Library "Movies" (/movies-f2): PhoenixAdult is a metadata downloader

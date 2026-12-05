@@ -118,15 +118,31 @@ namespace PhoenixAdult.ScheduledTasks
                 && folders.Any(folder => path.StartsWith(folder.TrimEnd('/', '\\') + Path.DirectorySeparatorChar, StringComparison.Ordinal));
 
         private void Info(string text)
+            => this.Info(text, text);
+
+        /// <summary>
+        /// The report is kept in the plugin settings, which every signed-in user can read, so it never gets file names or paths:
+        /// <paramref name="reportText"/> is what the report shows (null: nothing), the log keeps the full text.
+        /// </summary>
+        private void Info(string text, string reportText)
         {
             Logger.Info("[SelfTest] " + text);
-            this.lines.Add(new ReportLine { Level = "info", Text = text });
+            if (reportText != null)
+            {
+                this.lines.Add(new ReportLine { Level = "info", Text = reportText });
+            }
         }
 
         private void Warning(string text)
+            => this.Warning(text, text);
+
+        private void Warning(string text, string reportText)
         {
             Logger.Warning("[SelfTest] " + text);
-            this.lines.Add(new ReportLine { Level = "warning", Text = text });
+            if (reportText != null)
+            {
+                this.lines.Add(new ReportLine { Level = "warning", Text = reportText });
+            }
         }
 
         private void Problem(string text)
@@ -222,18 +238,19 @@ namespace PhoenixAdult.ScheduledTasks
                 }
 
                 movieLibraries++;
-                var label = $"Library \"{folder.Name}\" ({string.Join(", ", folder.Locations ?? Array.Empty<string>())})";
+                var reportLabel = $"Library \"{folder.Name}\"";
+                var label = $"{reportLabel} ({string.Join(", ", folder.Locations ?? Array.Empty<string>())})";
                 var typeOptions = folder.LibraryOptions?.GetTypeOptions("Movie");
                 if (typeOptions == null)
                 {
-                    this.Warning($"{label}: no movie downloader list saved, open Manage Library and tick {name}");
+                    this.Warning($"{label}: no movie downloader list saved, open Manage Library and tick {name}", $"{reportLabel}: no movie downloader list saved, open Manage Library and tick {name}");
                     continue;
                 }
 
                 var metadataFetchers = typeOptions.MetadataFetchers ?? Array.Empty<string>();
                 if (!metadataFetchers.Contains(name, StringComparer.OrdinalIgnoreCase))
                 {
-                    this.Warning($"{label}: {name} is NOT ticked under \"Metadata downloaders\", the plugin is never asked for this library");
+                    this.Warning($"{label}: {name} is NOT ticked under \"Metadata downloaders\", the plugin is never asked for this library", $"{reportLabel}: {name} is NOT ticked under \"Metadata downloaders\", the plugin is never asked for this library");
                     continue;
                 }
 
@@ -244,16 +261,16 @@ namespace PhoenixAdult.ScheduledTasks
                 var position = Array.FindIndex(order, o => o.Equals(name, StringComparison.OrdinalIgnoreCase));
                 if (position > 0)
                 {
-                    this.Warning($"{label}: {name} is number {position + 1} in the metadata downloader order, move it to the top so it wins");
+                    this.Warning($"{label}: {name} is number {position + 1} in the metadata downloader order, move it to the top so it wins", $"{reportLabel}: {name} is number {position + 1} in the metadata downloader order, move it to the top so it wins");
                 }
 
                 var imageFetchers = typeOptions.ImageFetchers ?? Array.Empty<string>();
                 if (!imageFetchers.Contains(name, StringComparer.OrdinalIgnoreCase))
                 {
-                    this.Warning($"{label}: {name} is not ticked under \"Image fetchers\", posters and backdrops will not come from the plugin");
+                    this.Warning($"{label}: {name} is not ticked under \"Image fetchers\", posters and backdrops will not come from the plugin", $"{reportLabel}: {name} is not ticked under \"Image fetchers\", posters and backdrops will not come from the plugin");
                 }
 
-                this.Info($"OK {label}: {name} is a metadata downloader");
+                this.Info($"OK {label}: {name} is a metadata downloader", $"OK {reportLabel}: {name} is a metadata downloader");
             }
 
             this.pluginLibraryFolders = enabledFolders;
@@ -391,10 +408,11 @@ namespace PhoenixAdult.ScheduledTasks
             var unmatched = movies.Where(o => !o.ProviderIds.ContainsKey(name)).OrderByDescending(o => o.DateCreated).Take(LibrarySampleSize).ToList();
             if (unmatched.Any())
             {
-                this.Info($"Library: trying the {unmatched.Count} newest unmatched movies (dry run, nothing is saved)");
+                this.Info($"Library: trying the {unmatched.Count} newest unmatched movies (dry run, nothing is saved, file names are only in the Jellyfin log)");
             }
 
             var provider = new MovieProvider();
+            var wouldMatch = 0;
             foreach (var movie in unmatched)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -411,17 +429,33 @@ namespace PhoenixAdult.ScheduledTasks
                     {
                         var best = results.First();
                         best.ProviderIds.TryGetValue(name, out var id);
-                        this.Info($"OK \"{movie.Name}\": would match {id} \"{best.Name}\", refresh its metadata to apply");
+                        wouldMatch++;
+                        this.Info($"OK \"{movie.Name}\": would match {id} \"{best.Name}\", refresh its metadata to apply", null);
                     }
                     else
                     {
-                        this.Warning($"NO MATCH \"{movie.Name}\" ({movie.Path}): rename the file to its JAV ID (ABC-123) or its site and title");
+                        this.Warning($"NO MATCH \"{movie.Name}\" ({movie.Path}): rename the file to its JAV ID (ABC-123) or its site and title", null);
                     }
                 }
                 catch (Exception e) when (!(e is OperationCanceledException) || !cancellationToken.IsCancellationRequested)
                 {
-                    this.Warning($"FAIL \"{movie.Name}\": {e.Message}");
+                    this.Warning($"FAIL \"{movie.Name}\": {e.Message}", null);
                 }
+            }
+
+            if (!unmatched.Any())
+            {
+                return;
+            }
+
+            var summary = $"Library: {wouldMatch} of the {unmatched.Count} newest unmatched movies would match, file names are in the Jellyfin log ([SelfTest] lines)";
+            if (wouldMatch == unmatched.Count)
+            {
+                this.Info("OK " + summary);
+            }
+            else
+            {
+                this.Warning(summary);
             }
         }
 
