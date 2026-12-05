@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - "Jellyfin.Plugin.PhoenixAdult/**"
+  workflow_dispatch:
 
 jobs:
   analyze:
@@ -36,7 +37,7 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           queries: +security-extended
-      - name: Autobuild
-        uses: github/codeql-action/autobuild@v4
+      - name: Build
+        run: dotnet build Jellyfin.Plugin.PhoenixAdult/PhoenixAdult.csproj --configuration Release
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4
