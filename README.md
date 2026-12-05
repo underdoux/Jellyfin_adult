@@ -115,7 +115,7 @@ Dashboard → **Scheduled Tasks** → *PhoenixAdult* → **Self Test** → run i
 1. **Database**: the site list is loaded and knows every JAV source.
 2. **Libraries**: PhoenixAdult is ticked as a movie metadata downloader and image fetcher, and comes first. Jellyfin never calls the plugin for a library where it is not ticked, so nothing about it appears in the log.
 3. **Sources**: it fetches `SSIS-001` with the automatic JAV search and with each source on its own: search, then metadata, then images.
-4. **Your files**: it tries to match the 5 newest movies the plugin has not matched yet, and logs what each would match.
+4. **Your files**: in the libraries that use PhoenixAdult only, it tries to match the 5 newest movies the plugin has not matched yet, and logs what each would match.
 
 The task ends as **Failed** when something stops the plugin from working: no database, not enabled in any movie library, or the JAV search finds nothing. One source failing on its own only gives a warning. Every result is in Dashboard → **Logs**, on lines starting with `[SelfTest]`:
 

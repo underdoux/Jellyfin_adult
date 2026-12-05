@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -39,6 +40,9 @@ namespace PhoenixAdult.ScheduledTasks
 
         private readonly List<string> problems = new List<string>();
 
+        /// <summary>Folders of the libraries that use the plugin; null when unknown (Emby, or the settings could not be read).</summary>
+        private List<string> pluginLibraryFolders;
+
         public SelfTest(ILibraryManager libraryManager)
         {
             this.libraryManager = libraryManager;
@@ -59,6 +63,7 @@ namespace PhoenixAdult.ScheduledTasks
 #endif
         {
             this.problems.Clear();
+            this.pluginLibraryFolders = null;
             progress?.Report(0);
 
             Info($"Started, {Plugin.Instance.Name} {Plugin.Instance.Version}");
@@ -106,6 +111,11 @@ namespace PhoenixAdult.ScheduledTasks
 
         private static int CountOf<T>(IEnumerable<T> items)
             => items?.Count() ?? 0;
+
+        /// <summary>True when the path is inside one of the folders: "/movies-f2/a.mp4" is inside "/movies-f2", not inside "/movies-f".</summary>
+        private static bool IsInside(string path, IEnumerable<string> folders)
+            => !string.IsNullOrEmpty(path)
+                && folders.Any(folder => path.StartsWith(folder.TrimEnd('/', '\\') + Path.DirectorySeparatorChar, StringComparison.Ordinal));
 
         private void Problem(string text)
         {
@@ -162,6 +172,7 @@ namespace PhoenixAdult.ScheduledTasks
         private void CheckLibraries()
         {
             var name = Plugin.Instance.Name;
+            var enabledFolders = new List<string>();
             var enabledLibraries = 0;
             var movieLibraries = 0;
 
@@ -193,6 +204,7 @@ namespace PhoenixAdult.ScheduledTasks
                 }
 
                 enabledLibraries++;
+                enabledFolders.AddRange(folder.Locations ?? Array.Empty<string>());
 
                 var order = typeOptions.MetadataFetcherOrder ?? Array.Empty<string>();
                 var position = Array.FindIndex(order, o => o.Equals(name, StringComparison.OrdinalIgnoreCase));
@@ -209,6 +221,8 @@ namespace PhoenixAdult.ScheduledTasks
 
                 Info($"OK {label}: {name} is a metadata downloader");
             }
+
+            this.pluginLibraryFolders = enabledFolders;
 
             if (movieLibraries > 0 && enabledLibraries == 0)
             {
@@ -312,19 +326,31 @@ namespace PhoenixAdult.ScheduledTasks
             }
         }
 
-        /// <summary>Dry run on the newest movies the plugin has not matched yet: nothing in the library is changed.</summary>
+        /// <summary>
+        /// Dry run on the newest movies the plugin has not matched yet, only in the libraries that use the plugin
+        /// (other movies would never be sent to it): nothing in the library is changed.
+        /// </summary>
         private async Task CheckLibraryFiles(CancellationToken cancellationToken)
         {
             var name = Plugin.Instance.Name;
-            var movies = this.libraryManager.GetItemList(new InternalItemsQuery()).OfType<Movie>().ToList();
+            var folders = this.pluginLibraryFolders;
+            if (folders != null && !folders.Any())
+            {
+                Info($"Library: no library uses {name} yet, so no file is tried");
+                return;
+            }
+
+            var movies = this.libraryManager.GetItemList(new InternalItemsQuery()).OfType<Movie>()
+                .Where(o => folders == null || IsInside(o.Path, folders))
+                .ToList();
             if (!movies.Any())
             {
-                Info("Library: no movies yet");
+                Info($"Library: no movies yet in the libraries that use {name}");
                 return;
             }
 
             var matched = movies.Count(o => o.ProviderIds.ContainsKey(name));
-            Info($"Library: {matched} of {movies.Count} movies are matched by {name}");
+            Info($"Library: {matched} of {movies.Count} movies in the libraries that use {name} are matched by it");
 
             var unmatched = movies.Where(o => !o.ProviderIds.ContainsKey(name)).OrderByDescending(o => o.DateCreated).Take(LibrarySampleSize).ToList();
             if (unmatched.Any())
