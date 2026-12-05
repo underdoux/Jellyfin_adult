@@ -35,7 +35,7 @@ Dashboard → **Plugins** → **PhoenixAdult**.
 
 | Setting | What it does |
 |---|---|
-| FlareSolverr URL | Optional, empty by default. Address of your FlareSolverr instance, e.g. `http://localhost:8191/`, for Cloudflare-protected sites such as JAVLibrary. When it is empty or FlareSolverr does not answer, those sites are skipped instead of failing (checked again every 5 minutes). Takes effect after a restart. |
+| FlareSolverr URL | Optional, empty by default. Address of your FlareSolverr instance, e.g. `http://localhost:8191/`, for Cloudflare-protected sites such as JAVLibrary. When it is empty or FlareSolverr does not answer, those sites are skipped instead of failing (checked again every 5 minutes, or at once when the URL changes). A new URL is used without a restart. |
 | Proxy | SOCKS5 proxy for all requests, optionally with login. The same proxy is passed to FlareSolverr. |
 | Use file path | Also look at folder names to find the site, e.g. `Blacked/2018-12-11 - The Real Thing.mp4`. |
 | Default site name | Site to assume when the file name does not start with one. |
