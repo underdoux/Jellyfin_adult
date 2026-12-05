@@ -1,0 +1,366 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Providers;
+using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.Tasks;
+using PhoenixAdult.Helpers;
+using PhoenixAdult.Helpers.Utils;
+using PhoenixAdult.Providers;
+
+#if __EMBY__
+using MediaBrowser.Model.Configuration;
+#endif
+
+namespace PhoenixAdult.ScheduledTasks
+{
+    /// <summary>
+    /// Run by hand from the dashboard to see whether the plugin can work: checks the database, the library settings, every JAV source
+    /// and tries to match a few files of the library without changing them. Every line goes to the Jellyfin log with a "[SelfTest]" prefix,
+    /// and the task ends as failed when something stops the plugin from working.
+    /// </summary>
+    public class SelfTest : IScheduledTask
+    {
+        /// <summary>A title every JAV source has (r18.dev, javdatabase.com and the DMM image server).</summary>
+        private const string TestJAVID = "SSIS-001";
+
+        private const int LibrarySampleSize = 5;
+
+        private static readonly int[] JAVSiteIDs = { 38, 42, 52, 53, 54, 55 };
+
+        private readonly ILibraryManager libraryManager;
+
+        private readonly List<string> problems = new List<string>();
+
+        public SelfTest(ILibraryManager libraryManager)
+        {
+            this.libraryManager = libraryManager;
+        }
+
+        public string Key => Plugin.Instance.Name + "SelfTest";
+
+        public string Name => "Self Test";
+
+        public string Description => "Checks the database, the library settings and every JAV source, then tries to match a few library files without changing them. Results are in the Jellyfin log, lines start with [SelfTest].";
+
+        public string Category => Plugin.Instance.Name;
+
+#if __EMBY__
+        public async Task Execute(CancellationToken cancellationToken, IProgress<double> progress)
+#else
+        public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
+#endif
+        {
+            this.problems.Clear();
+            progress?.Report(0);
+
+            Info($"Started, {Plugin.Instance.Name} {Plugin.Instance.Version}");
+
+            this.CheckDatabase();
+            this.CheckSettings();
+#if !__EMBY__
+            try
+            {
+                this.CheckLibraries();
+            }
+            catch (Exception e)
+            {
+                Warning($"Libraries: could not read the library settings: {e.Message}");
+            }
+#endif
+            progress?.Report(10);
+
+            await this.CheckSources(cancellationToken).ConfigureAwait(false);
+            progress?.Report(70);
+
+            await this.CheckLibraryFiles(cancellationToken).ConfigureAwait(false);
+            progress?.Report(100);
+
+            if (this.problems.Any())
+            {
+                var summary = $"Finished with {this.problems.Count} problem(s): {string.Join(" | ", this.problems)}";
+                Logger.Error("[SelfTest] " + summary);
+
+                // Failing the task is the only way to show the result on the dashboard.
+                throw new InvalidOperationException(summary);
+            }
+
+            Info("Finished, everything works");
+        }
+
+        public IEnumerable<TaskTriggerInfo> GetDefaultTriggers()
+            => Enumerable.Empty<TaskTriggerInfo>();
+
+        private static void Info(string text)
+            => Logger.Info("[SelfTest] " + text);
+
+        private static void Warning(string text)
+            => Logger.Warning("[SelfTest] " + text);
+
+        private static int CountOf<T>(IEnumerable<T> items)
+            => items?.Count() ?? 0;
+
+        private void Problem(string text)
+        {
+            Logger.Error("[SelfTest] " + text);
+            this.problems.Add(text);
+        }
+
+        private void CheckDatabase()
+        {
+            try
+            {
+                Database.EnsureLoaded();
+
+                var sites = Database.SiteList.Sites;
+                if (sites == null || !sites.Any())
+                {
+                    this.Problem("Database: SiteList.json is missing or empty, run the \"Update Database\" task");
+                    return;
+                }
+
+                Info($"OK Database: {sites.Count} networks, {CountOf(Database.Actors.ActorsReplace)} actor names, {CountOf(Database.Genres.GenresReplace)} genre names");
+
+                foreach (var siteID in JAVSiteIDs)
+                {
+                    if (Helper.GetProviderBySiteID(siteID) == null)
+                    {
+                        this.Problem($"Database: no provider for JAV site {siteID}, the SiteList.json in use is older than this plugin version");
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                this.Problem($"Database: {e.Message}");
+            }
+        }
+
+        private void CheckSettings()
+        {
+            var config = Plugin.Instance.Configuration;
+
+            if (config.DisableAutoIdentify)
+            {
+                Warning("Settings: \"Disable auto identify\" is on, a library scan matches nothing; use Identify on each item");
+            }
+
+            if (string.IsNullOrEmpty(config.DMMApiID) || string.IsNullOrEmpty(config.DMMAffiliateID))
+            {
+                Info("Settings: FANZA API ID / affiliate ID not set, the FANZA source is skipped (optional)");
+            }
+        }
+
+#if !__EMBY__
+        /// <summary>Jellyfin only asks the plugin when it is ticked as a movie metadata downloader of the library.</summary>
+        private void CheckLibraries()
+        {
+            var name = Plugin.Instance.Name;
+            var enabledLibraries = 0;
+            var movieLibraries = 0;
+
+            foreach (var folder in this.libraryManager.GetVirtualFolders())
+            {
+                var collectionType = Convert.ToString(folder.CollectionType, CultureInfo.InvariantCulture);
+                var isMovieLibrary = string.IsNullOrEmpty(collectionType)
+                    || collectionType.Equals("movies", StringComparison.OrdinalIgnoreCase)
+                    || collectionType.Equals("mixed", StringComparison.OrdinalIgnoreCase);
+                if (!isMovieLibrary)
+                {
+                    continue;
+                }
+
+                movieLibraries++;
+                var label = $"Library \"{folder.Name}\" ({string.Join(", ", folder.Locations ?? Array.Empty<string>())})";
+                var typeOptions = folder.LibraryOptions?.GetTypeOptions("Movie");
+                if (typeOptions == null)
+                {
+                    Warning($"{label}: no movie downloader list saved, open Manage Library and tick {name}");
+                    continue;
+                }
+
+                var metadataFetchers = typeOptions.MetadataFetchers ?? Array.Empty<string>();
+                if (!metadataFetchers.Contains(name, StringComparer.OrdinalIgnoreCase))
+                {
+                    Warning($"{label}: {name} is NOT ticked under \"Metadata downloaders\", the plugin is never asked for this library");
+                    continue;
+                }
+
+                enabledLibraries++;
+
+                var order = typeOptions.MetadataFetcherOrder ?? Array.Empty<string>();
+                var position = Array.FindIndex(order, o => o.Equals(name, StringComparison.OrdinalIgnoreCase));
+                if (position > 0)
+                {
+                    Warning($"{label}: {name} is number {position + 1} in the metadata downloader order, move it to the top so it wins");
+                }
+
+                var imageFetchers = typeOptions.ImageFetchers ?? Array.Empty<string>();
+                if (!imageFetchers.Contains(name, StringComparer.OrdinalIgnoreCase))
+                {
+                    Warning($"{label}: {name} is not ticked under \"Image fetchers\", posters and backdrops will not come from the plugin");
+                }
+
+                Info($"OK {label}: {name} is a metadata downloader");
+            }
+
+            if (movieLibraries > 0 && enabledLibraries == 0)
+            {
+                this.Problem($"Libraries: {name} is not a metadata downloader in any movie library, so library scans never use it");
+            }
+        }
+#endif
+
+        private async Task CheckSources(CancellationToken cancellationToken)
+        {
+            var config = Plugin.Instance.Configuration;
+
+            // What a library scan does with a file named "SSIS-001.mp4": the JAV network goes through the sources on its own.
+            var chainWorks = await this.TestSearch("JAV (automatic)", TestJAVID, cancellationToken).ConfigureAwait(false);
+            if (!chainWorks)
+            {
+                this.Problem($"JAV: \"{TestJAVID}\" was not matched by any source, check that Jellyfin can reach the internet");
+            }
+
+            var sources = new List<(string site, string skipReason)>
+            {
+                ("R18Dev", null),
+                ("FANZA", string.IsNullOrEmpty(config.DMMApiID) || string.IsNullOrEmpty(config.DMMAffiliateID) ? "API ID / affiliate ID not set" : null),
+                ("JAVDatabase", null),
+                ("JAVLibrary", string.IsNullOrEmpty(config.FlareSolverrURL) ? "FlareSolverr URL not set" : null),
+                ("DMMImages", null),
+            };
+
+            foreach (var (site, skipReason) in sources)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (skipReason != null)
+                {
+                    Info($"SKIP {site}: {skipReason}");
+                    continue;
+                }
+
+                // One source down is not a problem as long as the automatic search above works.
+                var label = site == "JAVLibrary" ? "JAVLibrary (needs FlareSolverr)" : site;
+                await this.TestSearch(label, $"{site} {TestJAVID}", cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>Search, fetch the metadata of the best result and its images, the way Jellyfin does during a scan.</summary>
+        private async Task<bool> TestSearch(string label, string searchName, CancellationToken cancellationToken)
+        {
+            var name = Plugin.Instance.Name;
+            var timer = Stopwatch.StartNew();
+
+            try
+            {
+                var provider = new MovieProvider();
+                var results = (await provider.GetSearchResults(new MovieInfo { Name = searchName }, cancellationToken).ConfigureAwait(false)).ToList();
+                if (!results.Any() || !results.First().ProviderIds.TryGetValue(name, out var id))
+                {
+                    Warning($"FAIL {label}: no search result for \"{searchName}\" ({timer.ElapsedMilliseconds} ms)");
+                    return false;
+                }
+
+                var info = new MovieInfo { Name = searchName };
+                info.ProviderIds[name] = id;
+                var metadata = await provider.GetMetadata(info, cancellationToken).ConfigureAwait(false);
+                if (!metadata.HasMetadata)
+                {
+                    Warning($"FAIL {label}: found {id} but could not read its metadata ({timer.ElapsedMilliseconds} ms)");
+                    return false;
+                }
+
+                var movie = new Movie();
+                movie.ProviderIds[name] = id;
+#if __EMBY__
+                var images = (await new MovieImageProvider().GetImages(movie, new LibraryOptions(), cancellationToken).ConfigureAwait(false)).ToList();
+#else
+                var images = (await new MovieImageProvider().GetImages(movie, cancellationToken).ConfigureAwait(false)).ToList();
+#endif
+
+                var item = metadata.Item;
+                var details = $"{id} \"{item.Name}\", {CountOf(metadata.People)} actors, {CountOf(item.Genres)} genres, "
+                    + $"{images.Count(o => o.Type == ImageType.Primary)} posters, {images.Count(o => o.Type == ImageType.Backdrop)} backdrops ({timer.ElapsedMilliseconds} ms)";
+
+                if (!JAVID.IsSame(TestJAVID, item.OriginalTitle) && !JAVID.IsSame(TestJAVID, item.Name) && !JAVID.IsSame(TestJAVID, results.First().Name))
+                {
+                    Warning($"FAIL {label}: matched a different title, {details}");
+                    return false;
+                }
+
+                if (!images.Any(o => o.Type == ImageType.Primary))
+                {
+                    Warning($"FAIL {label}: no poster, {details}");
+                    return false;
+                }
+
+                Info($"OK {label}: {details}");
+                return true;
+            }
+            catch (Exception e) when (!(e is OperationCanceledException) || !cancellationToken.IsCancellationRequested)
+            {
+                Warning($"FAIL {label}: {e.Message} ({timer.ElapsedMilliseconds} ms)");
+                return false;
+            }
+        }
+
+        /// <summary>Dry run on the newest movies the plugin has not matched yet: nothing in the library is changed.</summary>
+        private async Task CheckLibraryFiles(CancellationToken cancellationToken)
+        {
+            var name = Plugin.Instance.Name;
+            var movies = this.libraryManager.GetItemList(new InternalItemsQuery()).OfType<Movie>().ToList();
+            if (!movies.Any())
+            {
+                Info("Library: no movies yet");
+                return;
+            }
+
+            var matched = movies.Count(o => o.ProviderIds.ContainsKey(name));
+            Info($"Library: {matched} of {movies.Count} movies are matched by {name}");
+
+            var unmatched = movies.Where(o => !o.ProviderIds.ContainsKey(name)).OrderByDescending(o => o.DateCreated).Take(LibrarySampleSize).ToList();
+            if (unmatched.Any())
+            {
+                Info($"Library: trying the {unmatched.Count} newest unmatched movies (dry run, nothing is saved)");
+            }
+
+            var provider = new MovieProvider();
+            foreach (var movie in unmatched)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                try
+                {
+#if __EMBY__
+                    var searchInfo = new MovieInfo { Name = movie.Name };
+#else
+                    var searchInfo = new MovieInfo { Name = movie.Name, Path = movie.Path };
+#endif
+                    var results = (await provider.GetSearchResults(searchInfo, cancellationToken).ConfigureAwait(false)).ToList();
+                    if (results.Any())
+                    {
+                        var best = results.First();
+                        best.ProviderIds.TryGetValue(name, out var id);
+                        Info($"OK \"{movie.Name}\": would match {id} \"{best.Name}\", refresh its metadata to apply");
+                    }
+                    else
+                    {
+                        Warning($"NO MATCH \"{movie.Name}\" ({movie.Path}): rename the file to its JAV ID (ABC-123) or its site and title");
+                    }
+                }
+                catch (Exception e) when (!(e is OperationCanceledException) || !cancellationToken.IsCancellationRequested)
+                {
+                    Warning($"FAIL \"{movie.Name}\": {e.Message}");
+                }
+            }
+        }
+    }
+}

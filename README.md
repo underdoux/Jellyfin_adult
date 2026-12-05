@@ -65,6 +65,7 @@ Found under Dashboard → **Scheduled Tasks** → *PhoenixAdult*.
 | Cleanup Genres | Sundays 12:00 | Re-applies genre cleanup to existing items. |
 | Add Collection | Sundays 12:00 | Creates a collection per studio. |
 | Cleanup Service Data | Every 24 h | Removes expired site tokens and old debug logs. |
+| Self Test | Manual only | Checks the plugin can work. See [Check that it works](#check-that-it-works). |
 
 ## File naming
 
@@ -108,9 +109,26 @@ Name the file after its JAV ID. The plugin recognises it on its own and tries th
 ## Supported sites
 See the [site list](./docs/sitelist.md). R18.com has shut down; its replacement here is R18Dev.
 
+## Check that it works
+Dashboard → **Scheduled Tasks** → *PhoenixAdult* → **Self Test** → run it. It changes nothing in the library, and it checks:
+
+1. **Database**: the site list is loaded and knows every JAV source.
+2. **Libraries**: PhoenixAdult is ticked as a movie metadata downloader and image fetcher, and comes first. Jellyfin never calls the plugin for a library where it is not ticked, so nothing about it appears in the log.
+3. **Sources**: it fetches `SSIS-001` with the automatic JAV search and with each source on its own: search, then metadata, then images.
+4. **Your files**: it tries to match the 5 newest movies the plugin has not matched yet, and logs what each would match.
+
+The task ends as **Failed** when something stops the plugin from working: no database, not enabled in any movie library, or the JAV search finds nothing. One source failing on its own only gives a warning. Every result is in Dashboard → **Logs**, on lines starting with `[SelfTest]`:
+
+```
+[SelfTest] OK Library "Movies" (/movies-f2): PhoenixAdult is a metadata downloader
+[SelfTest] OK JAV (automatic): 42#0#52#0#... "...", 2 actors, 6 genres, 1 posters, 11 backdrops (1830 ms)
+[SelfTest] OK "ZNN-001": would match 42#0#52#0#... "...", refresh its metadata to apply
+```
+
 ## Troubleshooting
 - **Plugin missing from the Catalog**: check the repository URL above, and that the server runs Jellyfin 12.0 or newer.
 - **"Checksum didn't match" on install**: the release zip and `manifest.json` are out of step. Publish again with the Release workflow.
+- **Nothing from PhoenixAdult in the log**: run the Self Test task. Most often the plugin is not ticked as a metadata downloader of the library.
 - **Nothing found for JAV files**: check the file is named after the JAV ID (`ABC-123`). For titles only on JAVLibrary, make sure FlareSolverr is running and reachable from Jellyfin.
 - **Logs**: Dashboard → **Logs**, and search for `PhoenixAdult`.
 
