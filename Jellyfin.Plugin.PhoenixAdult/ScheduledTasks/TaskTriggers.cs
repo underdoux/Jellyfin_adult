@@ -9,7 +9,7 @@ namespace PhoenixAdult.ScheduledTasks
 #if __EMBY__
             => new TaskTriggerInfo { Type = TaskTriggerInfo.TriggerStartup };
 #else
-            => TaskTriggers.Startup();
+            => new TaskTriggerInfo { Type = TaskTriggerInfoType.StartupTrigger };
 #endif
 
         public static TaskTriggerInfo Interval(TimeSpan interval)
