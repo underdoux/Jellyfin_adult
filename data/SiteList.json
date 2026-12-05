@@ -769,6 +769,12 @@
       "0": [ "FANZA", "https://www.dmm.co.jp", "https://api.dmm.com/affiliate/v3/ItemList" ],
       "1": [ "DMM" ],
     },
+    "54": {
+      "0": [ "JAVDatabase", "https://www.javdatabase.com", "/?post_type=movies&s=" ],
+    },
+    "55": {
+      "0": [ "DMMImages", "https://pics.dmm.co.jp", "/digital/video/" ],
+    },
   },
   "SiteIDList": {
     "0": "Network1service",
@@ -825,6 +831,8 @@
     "51": "SiteData18",
     "52": "NetworkR18Dev",
     "53": "NetworkDMM",
+    "54": "NetworkJAVDatabase",
+    "55": "NetworkDMMImages",
   },
   "Abbrieviations": {
     "^18og": "18OnlyGirls",

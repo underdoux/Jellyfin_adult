@@ -1,6 +1,6 @@
 # PhoenixAdult
 
-A Jellyfin metadata provider for adult videos. It fills in titles, summaries, studios, release dates, genres, performers and artwork by pulling them from the original sites, including JAV through JAVLibrary.
+A Jellyfin metadata provider for adult videos. It fills in titles, summaries, studios, release dates, genres, performers and artwork by pulling them from the original sites, including JAV through R18Dev, FANZA, JAVDatabase and JAVLibrary.
 
 [![Current Release](https://img.shields.io/github/v/release/underdoux/Jellyfin_adult)](https://github.com/underdoux/Jellyfin_adult/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/underdoux/Jellyfin_adult/build.yml?branch=main)](https://github.com/underdoux/Jellyfin_adult/actions/workflows/build.yml)
@@ -10,7 +10,7 @@ A Jellyfin metadata provider for adult videos. It fills in titles, summaries, st
 
 ## Requirements
 - **Jellyfin 12.0 or newer.** Older servers (10.x) are not supported by this build.
-- Optional: [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) for sites behind Cloudflare, such as JAVLibrary. Not needed for R18Dev or FANZA.
+- Optional: [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) for sites behind Cloudflare, such as JAVLibrary. Not needed for R18Dev, FANZA, JAVDatabase or DMMImages.
 
 ## Install
 
@@ -47,7 +47,7 @@ Dashboard → **Plugins** → **PhoenixAdult**.
 | Actor name source, JAV naming style, genre sorting | How names and genres are cleaned up. |
 
 ### FlareSolverr (only for JAVLibrary)
-JAV files are matched through R18Dev and FANZA first, and neither needs FlareSolverr. Only JAVLibrary, the last fallback, answers plain requests with a Cloudflare challenge. Run FlareSolverr next to Jellyfin, for example with Docker:
+JAV files are matched through R18Dev, FANZA and JAVDatabase first, and none of them needs FlareSolverr. Only JAVLibrary answers plain requests with a Cloudflare challenge. Run FlareSolverr next to Jellyfin, for example with Docker:
 
 ```
 docker run -d --name flaresolverr -p 8191:8191 --restart unless-stopped ghcr.io/flaresolverr/flaresolverr:latest
@@ -98,10 +98,12 @@ Name the file after its JAV ID. The plugin recognises it on its own and tries th
 |---|---|---|
 | R18Dev ([r18.dev](https://r18.dev)) | English | Nothing |
 | FANZA (official DMM API) | Japanese | API ID and affiliate ID in the settings, skipped otherwise |
+| JAVDatabase ([javdatabase.com](https://www.javdatabase.com)) | English | Nothing |
 | JAVLibrary | English | FlareSolverr |
+| DMMImages (DMM image server) | None: cover and screenshots only, title is the JAV ID | Nothing |
 
 - `ABC-123.mp4` or `JAV ABC-123.mp4` (automatic)
-- `R18Dev ABC-123.mp4`, `FANZA ABC-123.mp4` or `JAVLibrary ABC-123.mp4` (force one source, e.g. FANZA for Japanese titles)
+- `R18Dev ABC-123.mp4`, `FANZA ABC-123.mp4`, `JAVDatabase ABC-123.mp4`, `JAVLibrary ABC-123.mp4` or `DMMImages ABC-123.mp4` (force one source, e.g. FANZA for Japanese titles)
 
 ## Supported sites
 See the [site list](./docs/sitelist.md). R18.com has shut down; its replacement here is R18Dev.

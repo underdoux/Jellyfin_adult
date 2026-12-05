@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -11,6 +12,37 @@ namespace PhoenixAdult.Helpers
     internal static class JAVID
     {
         private static readonly Regex CodeRegex = new Regex(@"([a-z]+)(\d+)[a-z]?$", RegexOptions.Compiled);
+
+        /// <summary>
+        /// Labels whose DMM content ID starts with a number or "h_1234" before the label, e.g. "ABP-123" is "118abp00123".
+        /// From https://github.com/dbghelp/JAV-Preview.
+        /// </summary>
+        private static readonly Dictionary<string, string> DMMLabelPrefixes = new Dictionary<string, string>
+        {
+            { "abf", "118" }, { "abp", "118" }, { "abs", "118" }, { "abw", "118" }, { "aczd", "h_019" }, { "ambi", "h_237" }, { "ap", "1" },
+            { "arm", "11" }, { "aukg", "23" }, { "bank", "h_1495" }, { "bazx", "84" }, { "bkd", "24" }, { "bur", "12" }, { "chn", "118" },
+            { "chuc", "h_491" }, { "dandy", "1" }, { "dldss", "1" }, { "docp", "118" }, { "doks", "36" }, { "dtt", "118" }, { "dv", "53" },
+            { "dvaj", "53" }, { "dvdes", "1" }, { "dvdms", "1" }, { "ekdv", "12" }, { "flav", "434" }, { "fset", "1" }, { "fsdss", "1" },
+            { "gvh", "13" }, { "havd", "1" }, { "hawa", "1" }, { "hbad", "1" }, { "hdka", "h_237" }, { "hez", "59" }, { "hodv", "1" },
+            { "honb", "h_1133" }, { "hunta", "1" }, { "hzgd", "h_1100" }, { "ibw", "504" }, { "id", "h_113" }, { "iene", "1" }, { "ienf", "1" },
+            { "iesp", "1" }, { "jrze", "h_086" }, { "jura", "h_086" }, { "kbi", "118" }, { "ktds", "h_094" }, { "ktra", "h_094" }, { "kv", "436" },
+            { "lol", "12" }, { "love", "118" }, { "mbm", "118" }, { "mdb", "61" }, { "mdbk", "84" }, { "mdtm", "84" }, { "mcsr", "57" },
+            { "milk", "h_1240" }, { "mist", "1" }, { "mkmp", "84" }, { "mond", "18" }, { "mtall", "1" }, { "mvg", "13" }, { "mxgs", "h_068" },
+            { "nacr", "h_237" }, { "natr", "h_067" }, { "neo", "12" }, { "nhdta", "1" }, { "nhdtb", "1" }, { "nhdtc", "1" }, { "nitr", "49" },
+            { "nsps", "h_102" }, { "oned", "433" }, { "onez", "118" }, { "piyo", "1" }, { "rbd", "13" }, { "rct", "1" }, { "rctd", "1" },
+            { "rebd", "h_346" }, { "saba", "h_244" }, { "san", "118" }, { "sdab", "1" }, { "sdam", "1" }, { "sdde", "1" }, { "sdjs", "1" },
+            { "sdmm", "1" }, { "sdmu", "1" }, { "sdnm", "1" }, { "siro", "h_128" }, { "skmj", "h_1324" }, { "sprd", "18" }, { "sqte", "h_229" },
+            { "star", "1" }, { "stars", "1" }, { "start", "1" }, { "stsk", "h_1605" }, { "svdvd", "1" }, { "sw", "1" }, { "t28", "55" },
+            { "tsds", "n_701" }, { "umd", "143" }, { "vrtm", "h_910" }, { "wanz", "3" }, { "wnz", "3" }, { "xrw", "84" }, { "xv", "60" },
+            { "xvsr", "60" }, { "ymdd", "15" }, { "ysn", "h_127" }, { "zex", "h_021" }, { "zmar", "h_237" },
+        };
+
+        /// <summary>Labels sold as DVDs ("mono"): their cover lives under /mono/movie/adult/ and the number has 3 digits.</summary>
+        private static readonly HashSet<string> DMMMonoLabels = new HashSet<string>
+        {
+            "abf", "ambi", "bazx", "dandy", "dv", "ekdv", "fset", "havd", "hodv", "iesp", "kbi", "ktds", "kv", "mbm", "mdb", "mdtm", "mtall", "nacr",
+            "rct", "sdde", "sdjs", "siro", "t28", "tsds", "wnz", "xrw", "xv",
+        };
 
         /// <summary>Turns a cleaned search title such as "Ssis 001" or "SSIS-001" into "SSIS-001".</summary>
         public static string FromSearchTitle(string searchTitle)
@@ -38,8 +70,50 @@ namespace PhoenixAdult.Helpers
                 return null;
             }
 
-            return code.Value.prefix + code.Value.number.ToString(CultureInfo.InvariantCulture).PadLeft(5, '0');
+            var contentID = code.Value.prefix + code.Value.number.ToString(CultureInfo.InvariantCulture).PadLeft(5, '0');
+            if (DMMLabelPrefixes.TryGetValue(code.Value.prefix, out var labelPrefix))
+            {
+                contentID = labelPrefix + contentID;
+            }
+
+            return contentID;
         }
+
+        /// <summary>
+        /// Where DMM keeps the cover of a product, most likely first. DMM answers a missing image with a redirect to a "now printing" placeholder.
+        /// </summary>
+        public static List<(string contentID, string coverURL)> DMMCoverCandidates(string javID)
+        {
+            var result = new List<(string contentID, string coverURL)>();
+            var code = Parse(javID);
+            if (code == null)
+            {
+                return result;
+            }
+
+            var (label, number) = code.Value;
+            DMMLabelPrefixes.TryGetValue(label, out var labelPrefix);
+
+            if (DMMMonoLabels.Contains(label))
+            {
+                var monoID = labelPrefix + label + number.ToString(CultureInfo.InvariantCulture).PadLeft(3, '0');
+                result.Add((monoID, $"https://pics.dmm.co.jp/mono/movie/adult/{monoID}/{monoID}pl.jpg"));
+            }
+
+            var digitalID = label + number.ToString(CultureInfo.InvariantCulture).PadLeft(5, '0');
+            if (!string.IsNullOrEmpty(labelPrefix))
+            {
+                result.Add((labelPrefix + digitalID, DMMDigitalImageURL(labelPrefix + digitalID, "pl")));
+            }
+
+            result.Add((digitalID, DMMDigitalImageURL(digitalID, "pl")));
+
+            return result;
+        }
+
+        /// <summary>Image of a DMM digital product: "pl" is the cover, "jp-1", "jp-2"... are the full size screenshots.</summary>
+        public static string DMMDigitalImageURL(string contentID, string suffix)
+            => $"https://pics.dmm.co.jp/digital/video/{contentID}/{contentID}{suffix}.jpg";
 
         /// <summary>True when both codes point to the same product, e.g. "SSIS-001" and "1ssis00001".</summary>
         public static bool IsSame(string first, string second)

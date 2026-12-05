@@ -133,6 +133,7 @@ The above is a reference list. Please see [the manualsearch doc](./manualsearch.
   - Sex Working
 + #### Devil's Film | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*
 + #### DigitalPlayground | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*
++ #### DMMImages | *[Limited](./manualsearch.md#limited-search)* - **SceneID only** - **SceneID (in form of JAVID)** - No metadata, only the cover and screenshots from the DMM image server; last JAV fallback
 + #### Dogfart | Matching type: *[Limited](./manualsearch.md#limited-search)* - **Date Add**
   - BarbCummings
   - BlackMeatWhiteFeet
@@ -190,7 +191,8 @@ The above is a reference list. Please see [the manualsearch doc](./manualsearch.
 + #### HentaiPros | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*
 + #### Heyzo | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*
 + #### Immoral Live | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*
-+ #### JAV (tries R18Dev, then FANZA, then JAVLibrary) | *[Limited](./manualsearch.md#limited-search)* - **SceneID only** - **SceneID (in form of JAVID)**
++ #### JAV (tries R18Dev, then FANZA, then JAVDatabase, then JAVLibrary, then DMMImages) | *[Limited](./manualsearch.md#limited-search)* - **SceneID only** - **SceneID (in form of JAVID)**
++ #### JAVDatabase | *[Limited](./manualsearch.md#limited-search)* - **SceneID only** - **SceneID (in form of JAVID)** - English metadata from javdatabase.com, no FlareSolverr needed
 + #### JulesJordan Network | Matching type: *[Enhanced](./manualsearch.md#enhanced-search)*  **Movies Not Supported**
   - GirlGirl
   - JulesJordan

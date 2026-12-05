@@ -55,10 +55,22 @@ namespace PhoenixAdult.Helpers.Utils
                 Proxy = Proxy,
             };
 
+            var noRedirectHandler = new HttpClientHandler()
+            {
+                AllowAutoRedirect = false,
+                Proxy = Proxy,
+            };
+
             if (Plugin.Instance.Configuration.DisableSSLCheck)
             {
                 HttpHandler.ServerCertificateCustomValidationCallback += (sender, certificate, chain, errors) => true;
+                noRedirectHandler.ServerCertificateCustomValidationCallback += (sender, certificate, chain, errors) => true;
             }
+
+            NoRedirectHttp = new HttpClient(noRedirectHandler)
+            {
+                Timeout = TimeSpan.FromSeconds(30),
+            };
 
             if (!Plugin.Instance.Configuration.DisableCaching)
             {
@@ -89,6 +101,8 @@ namespace PhoenixAdult.Helpers.Utils
         private static ClearanceHandler CloudflareHandler { get; set; }
 
         private static HttpClient Http { get; set; }
+
+        private static HttpClient NoRedirectHttp { get; set; }
 
         public static string GetUserAgent()
             => "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36";
@@ -171,6 +185,38 @@ namespace PhoenixAdult.Helpers.Utils
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Sends a HEAD request that does not follow redirects and is never cached, so a site that redirects missing files
+        /// to a placeholder (DMM does) reports them as missing.
+        /// </summary>
+        public static async Task<bool> ExistsWithoutRedirect(string url, CancellationToken cancellationToken)
+        {
+            Logger.Debug($"Checking \"{url}\"");
+
+            try
+            {
+                using (var request = new HttpRequestMessage(HttpMethod.Head, new Uri(url)))
+                {
+                    request.Headers.TryAddWithoutValidation("User-Agent", GetUserAgent());
+
+                    using (var response = await NoRedirectHttp.SendAsync(request, cancellationToken).ConfigureAwait(false))
+                    {
+                        return response.IsSuccessStatusCode;
+                    }
+                }
+            }
+            catch (HttpRequestException e)
+            {
+                Logger.Error($"Request error: {e.Message}");
+            }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                Logger.Error($"Request timed out: \"{url}\"");
+            }
+
+            return false;
         }
 
         public static async Task<HTTPResponse> Request(string url, HttpMethod method, HttpContent param, CancellationToken cancellationToken, IDictionary<string, string> headers = null, IDictionary<string, string> cookies = null)
