@@ -8,6 +8,14 @@
         "category": "Metadata",
         "versions": [
             {
+                "version": "12.0.7.0",
+                "changelog": "Privacy fix: the Self Test report on the settings page no longer contains file names or folder paths (they stay in the admin-only log).",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/underdoux/Jellyfin_adult/releases/download/v12.0.7.0/Jellyfin.Plugin.PhoenixAdult_12.0.7.0.zip",
+                "checksum": "44851fe947f26fb38a2daba6c7532f9d",
+                "timestamp": "2026-12-05T06:19:25Z"
+            },
+            {
                 "version": "12.0.6.0",
                 "changelog": "JAV codes are found in longer file names (ABC-123-C, ABC123, site.com@ABC-123) and -C/-UC add Subtitled/Uncensored tags. FlareSolverr is optional: JAVLibrary is skipped when it is not set or not running. Run Self Test button on the plugin settings page.",
                 "targetAbi": "12.0.0.0",
