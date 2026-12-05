@@ -35,7 +35,7 @@ Dashboard → **Plugins** → **PhoenixAdult**.
 
 | Setting | What it does |
 |---|---|
-| FlareSolverr URL | Address of your FlareSolverr instance (default `http://localhost:8191/`). Needed for Cloudflare-protected sites. |
+| FlareSolverr URL | Optional, empty by default. Address of your FlareSolverr instance, e.g. `http://localhost:8191/`, for Cloudflare-protected sites such as JAVLibrary. When it is empty or FlareSolverr does not answer, those sites are skipped instead of failing (checked again every 5 minutes). Takes effect after a restart. |
 | Proxy | SOCKS5 proxy for all requests, optionally with login. The same proxy is passed to FlareSolverr. |
 | Use file path | Also look at folder names to find the site, e.g. `Blacked/2018-12-11 - The Real Thing.mp4`. |
 | Default site name | Site to assume when the file name does not start with one. |
@@ -53,7 +53,7 @@ JAV files are matched through R18Dev, FANZA and JAVDatabase first, and none of t
 docker run -d --name flaresolverr -p 8191:8191 --restart unless-stopped ghcr.io/flaresolverr/flaresolverr:latest
 ```
 
-Then set the FlareSolverr URL in the plugin settings (use the container name or host IP instead of `localhost` if Jellyfin runs in another container).
+Then set the FlareSolverr URL in the plugin settings (use the container name or host IP instead of `localhost` if Jellyfin runs in another container). Without it, JAVLibrary is skipped and the other sources still work.
 
 ## Scheduled tasks
 Found under Dashboard → **Scheduled Tasks** → *PhoenixAdult*.
@@ -104,20 +104,22 @@ Name the file after its JAV ID. The plugin recognises it on its own and tries th
 | DMMImages (DMM image server) | None: cover and screenshots only, title is the JAV ID | Nothing |
 
 - `ABC-123.mp4` or `JAV ABC-123.mp4` (automatic)
+- The code is also found inside longer names: `ABC-123-C.mp4`, `ABC-123-UC.mp4`, `ABC-123-cd1.mp4`, `ABC123.mp4`, `abc00123.mp4`, `ABC-123 1080p.mp4`, `site.com@ABC-123.mp4`
+- `-C` / `-ch` at the end adds the tag **Subtitled**, `-UC` / `-U` the tag **Uncensored**
 - `R18Dev ABC-123.mp4`, `FANZA ABC-123.mp4`, `JAVDatabase ABC-123.mp4`, `JAVLibrary ABC-123.mp4` or `DMMImages ABC-123.mp4` (force one source, e.g. FANZA for Japanese titles)
 
 ## Supported sites
 See the [site list](./docs/sitelist.md). R18.com has shut down; its replacement here is R18Dev.
 
 ## Check that it works
-Dashboard → **Scheduled Tasks** → *PhoenixAdult* → **Self Test** → run it. It changes nothing in the library, and it checks:
+Dashboard → **Plugins** → **PhoenixAdult** → **Run Self Test**, or Dashboard → **Scheduled Tasks** → *PhoenixAdult* → **Self Test**. It changes nothing in the library, and it checks:
 
 1. **Database**: the site list is loaded and knows every JAV source.
 2. **Libraries**: PhoenixAdult is ticked as a movie metadata downloader and image fetcher, and comes first. Jellyfin never calls the plugin for a library where it is not ticked, so nothing about it appears in the log.
 3. **Sources**: it fetches `SSIS-001` with the automatic JAV search and with each source on its own: search, then metadata, then images.
 4. **Your files**: in the libraries that use PhoenixAdult only, it tries to match the 5 newest movies the plugin has not matched yet, and logs what each would match.
 
-The task ends as **Failed** when something stops the plugin from working: no database, not enabled in any movie library, or the JAV search finds nothing. One source failing on its own only gives a warning. Every result is in Dashboard → **Logs**, on lines starting with `[SelfTest]`:
+The task ends as **Failed** when something stops the plugin from working: no database, not enabled in any movie library, or the JAV search finds nothing. One source failing on its own only gives a warning. The plugin settings page lists the results of the last run; they are also in Dashboard → **Logs**, on lines starting with `[SelfTest]`:
 
 ```
 [SelfTest] OK Library "Movies" (/movies-f2): PhoenixAdult is a metadata downloader

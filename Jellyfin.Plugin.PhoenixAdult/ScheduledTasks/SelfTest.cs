@@ -12,6 +12,7 @@ using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Tasks;
+using Newtonsoft.Json;
 using PhoenixAdult.Helpers;
 using PhoenixAdult.Helpers.Utils;
 using PhoenixAdult.Providers;
@@ -40,6 +41,8 @@ namespace PhoenixAdult.ScheduledTasks
 
         private readonly List<string> problems = new List<string>();
 
+        private readonly List<ReportLine> lines = new List<ReportLine>();
+
         /// <summary>Folders of the libraries that use the plugin; null when unknown (Emby, or the settings could not be read).</summary>
         private List<string> pluginLibraryFolders;
 
@@ -63,10 +66,11 @@ namespace PhoenixAdult.ScheduledTasks
 #endif
         {
             this.problems.Clear();
+            this.lines.Clear();
             this.pluginLibraryFolders = null;
             progress?.Report(0);
 
-            Info($"Started, {Plugin.Instance.Name} {Plugin.Instance.Version}");
+            this.Info($"Started, {Plugin.Instance.Name} {Plugin.Instance.Version}");
 
             this.CheckDatabase();
             this.CheckSettings();
@@ -77,7 +81,7 @@ namespace PhoenixAdult.ScheduledTasks
             }
             catch (Exception e)
             {
-                Warning($"Libraries: could not read the library settings: {e.Message}");
+                this.Warning($"Libraries: could not read the library settings: {e.Message}");
             }
 #endif
             progress?.Report(10);
@@ -92,22 +96,18 @@ namespace PhoenixAdult.ScheduledTasks
             {
                 var summary = $"Finished with {this.problems.Count} problem(s): {string.Join(" | ", this.problems)}";
                 Logger.Error("[SelfTest] " + summary);
+                this.SaveReport();
 
-                // Failing the task is the only way to show the result on the dashboard.
+                // Failing the task is the only way to show the result on the scheduled tasks page.
                 throw new InvalidOperationException(summary);
             }
 
-            Info("Finished, everything works");
+            this.Info("Finished, everything works");
+            this.SaveReport();
         }
 
         public IEnumerable<TaskTriggerInfo> GetDefaultTriggers()
             => Enumerable.Empty<TaskTriggerInfo>();
-
-        private static void Info(string text)
-            => Logger.Info("[SelfTest] " + text);
-
-        private static void Warning(string text)
-            => Logger.Warning("[SelfTest] " + text);
 
         private static int CountOf<T>(IEnumerable<T> items)
             => items?.Count() ?? 0;
@@ -117,10 +117,44 @@ namespace PhoenixAdult.ScheduledTasks
             => !string.IsNullOrEmpty(path)
                 && folders.Any(folder => path.StartsWith(folder.TrimEnd('/', '\\') + Path.DirectorySeparatorChar, StringComparison.Ordinal));
 
+        private void Info(string text)
+        {
+            Logger.Info("[SelfTest] " + text);
+            this.lines.Add(new ReportLine { Level = "info", Text = text });
+        }
+
+        private void Warning(string text)
+        {
+            Logger.Warning("[SelfTest] " + text);
+            this.lines.Add(new ReportLine { Level = "warning", Text = text });
+        }
+
         private void Problem(string text)
         {
             Logger.Error("[SelfTest] " + text);
+            this.lines.Add(new ReportLine { Level = "error", Text = text });
             this.problems.Add(text);
+        }
+
+        /// <summary>Kept in the plugin settings so the settings page can show the last run.</summary>
+        private void SaveReport()
+        {
+            var report = new Report
+            {
+                Time = DateTime.UtcNow,
+                Passed = !this.problems.Any(),
+                Lines = this.lines,
+            };
+
+            try
+            {
+                Plugin.Instance.Configuration.SelfTestReport = JsonConvert.SerializeObject(report);
+                Plugin.Instance.SaveConfiguration();
+            }
+            catch (Exception e)
+            {
+                Logger.Warning($"[SelfTest] Could not save the report for the settings page: {e.Message}");
+            }
         }
 
         private void CheckDatabase()
@@ -136,7 +170,7 @@ namespace PhoenixAdult.ScheduledTasks
                     return;
                 }
 
-                Info($"OK Database: {sites.Count} networks, {CountOf(Database.Actors.ActorsReplace)} actor names, {CountOf(Database.Genres.GenresReplace)} genre names");
+                this.Info($"OK Database: {sites.Count} networks, {CountOf(Database.Actors.ActorsReplace)} actor names, {CountOf(Database.Genres.GenresReplace)} genre names");
 
                 foreach (var siteID in JAVSiteIDs)
                 {
@@ -158,12 +192,12 @@ namespace PhoenixAdult.ScheduledTasks
 
             if (config.DisableAutoIdentify)
             {
-                Warning("Settings: \"Disable auto identify\" is on, a library scan matches nothing; use Identify on each item");
+                this.Warning("Settings: \"Disable auto identify\" is on, a library scan matches nothing; use Identify on each item");
             }
 
             if (string.IsNullOrEmpty(config.DMMApiID) || string.IsNullOrEmpty(config.DMMAffiliateID))
             {
-                Info("Settings: FANZA API ID / affiliate ID not set, the FANZA source is skipped (optional)");
+                this.Info("Settings: FANZA API ID / affiliate ID not set, the FANZA source is skipped (optional)");
             }
         }
 
@@ -192,14 +226,14 @@ namespace PhoenixAdult.ScheduledTasks
                 var typeOptions = folder.LibraryOptions?.GetTypeOptions("Movie");
                 if (typeOptions == null)
                 {
-                    Warning($"{label}: no movie downloader list saved, open Manage Library and tick {name}");
+                    this.Warning($"{label}: no movie downloader list saved, open Manage Library and tick {name}");
                     continue;
                 }
 
                 var metadataFetchers = typeOptions.MetadataFetchers ?? Array.Empty<string>();
                 if (!metadataFetchers.Contains(name, StringComparer.OrdinalIgnoreCase))
                 {
-                    Warning($"{label}: {name} is NOT ticked under \"Metadata downloaders\", the plugin is never asked for this library");
+                    this.Warning($"{label}: {name} is NOT ticked under \"Metadata downloaders\", the plugin is never asked for this library");
                     continue;
                 }
 
@@ -210,16 +244,16 @@ namespace PhoenixAdult.ScheduledTasks
                 var position = Array.FindIndex(order, o => o.Equals(name, StringComparison.OrdinalIgnoreCase));
                 if (position > 0)
                 {
-                    Warning($"{label}: {name} is number {position + 1} in the metadata downloader order, move it to the top so it wins");
+                    this.Warning($"{label}: {name} is number {position + 1} in the metadata downloader order, move it to the top so it wins");
                 }
 
                 var imageFetchers = typeOptions.ImageFetchers ?? Array.Empty<string>();
                 if (!imageFetchers.Contains(name, StringComparer.OrdinalIgnoreCase))
                 {
-                    Warning($"{label}: {name} is not ticked under \"Image fetchers\", posters and backdrops will not come from the plugin");
+                    this.Warning($"{label}: {name} is not ticked under \"Image fetchers\", posters and backdrops will not come from the plugin");
                 }
 
-                Info($"OK {label}: {name} is a metadata downloader");
+                this.Info($"OK {label}: {name} is a metadata downloader");
             }
 
             this.pluginLibraryFolders = enabledFolders;
@@ -242,12 +276,14 @@ namespace PhoenixAdult.ScheduledTasks
                 this.Problem($"JAV: \"{TestJAVID}\" was not matched by any source, check that Jellyfin can reach the internet");
             }
 
+            var flareSolverr = await HTTP.IsFlareSolverrAvailable(cancellationToken).ConfigureAwait(false);
             var sources = new List<(string site, string skipReason)>
             {
                 ("R18Dev", null),
                 ("FANZA", string.IsNullOrEmpty(config.DMMApiID) || string.IsNullOrEmpty(config.DMMAffiliateID) ? "API ID / affiliate ID not set" : null),
                 ("JAVDatabase", null),
-                ("JAVLibrary", string.IsNullOrEmpty(config.FlareSolverrURL) ? "FlareSolverr URL not set" : null),
+                ("JAVLibrary", string.IsNullOrEmpty(config.FlareSolverrURL) ? "FlareSolverr URL not set (optional)"
+                    : !flareSolverr ? $"FlareSolverr does not answer at {config.FlareSolverrURL}" : null),
                 ("DMMImages", null),
             };
 
@@ -257,7 +293,7 @@ namespace PhoenixAdult.ScheduledTasks
 
                 if (skipReason != null)
                 {
-                    Info($"SKIP {site}: {skipReason}");
+                    this.Info($"SKIP {site}: {skipReason}");
                     continue;
                 }
 
@@ -279,7 +315,7 @@ namespace PhoenixAdult.ScheduledTasks
                 var results = (await provider.GetSearchResults(new MovieInfo { Name = searchName }, cancellationToken).ConfigureAwait(false)).ToList();
                 if (!results.Any() || !results.First().ProviderIds.TryGetValue(name, out var id))
                 {
-                    Warning($"FAIL {label}: no search result for \"{searchName}\" ({timer.ElapsedMilliseconds} ms)");
+                    this.Warning($"FAIL {label}: no search result for \"{searchName}\" ({timer.ElapsedMilliseconds} ms)");
                     return false;
                 }
 
@@ -288,7 +324,7 @@ namespace PhoenixAdult.ScheduledTasks
                 var metadata = await provider.GetMetadata(info, cancellationToken).ConfigureAwait(false);
                 if (!metadata.HasMetadata)
                 {
-                    Warning($"FAIL {label}: found {id} but could not read its metadata ({timer.ElapsedMilliseconds} ms)");
+                    this.Warning($"FAIL {label}: found {id} but could not read its metadata ({timer.ElapsedMilliseconds} ms)");
                     return false;
                 }
 
@@ -306,22 +342,22 @@ namespace PhoenixAdult.ScheduledTasks
 
                 if (!JAVID.IsSame(TestJAVID, item.OriginalTitle) && !JAVID.IsSame(TestJAVID, item.Name) && !JAVID.IsSame(TestJAVID, results.First().Name))
                 {
-                    Warning($"FAIL {label}: matched a different title, {details}");
+                    this.Warning($"FAIL {label}: matched a different title, {details}");
                     return false;
                 }
 
                 if (!images.Any(o => o.Type == ImageType.Primary))
                 {
-                    Warning($"FAIL {label}: no poster, {details}");
+                    this.Warning($"FAIL {label}: no poster, {details}");
                     return false;
                 }
 
-                Info($"OK {label}: {details}");
+                this.Info($"OK {label}: {details}");
                 return true;
             }
             catch (Exception e) when (!(e is OperationCanceledException) || !cancellationToken.IsCancellationRequested)
             {
-                Warning($"FAIL {label}: {e.Message} ({timer.ElapsedMilliseconds} ms)");
+                this.Warning($"FAIL {label}: {e.Message} ({timer.ElapsedMilliseconds} ms)");
                 return false;
             }
         }
@@ -336,7 +372,7 @@ namespace PhoenixAdult.ScheduledTasks
             var folders = this.pluginLibraryFolders;
             if (folders != null && !folders.Any())
             {
-                Info($"Library: no library uses {name} yet, so no file is tried");
+                this.Info($"Library: no library uses {name} yet, so no file is tried");
                 return;
             }
 
@@ -345,17 +381,17 @@ namespace PhoenixAdult.ScheduledTasks
                 .ToList();
             if (!movies.Any())
             {
-                Info($"Library: no movies yet in the libraries that use {name}");
+                this.Info($"Library: no movies yet in the libraries that use {name}");
                 return;
             }
 
             var matched = movies.Count(o => o.ProviderIds.ContainsKey(name));
-            Info($"Library: {matched} of {movies.Count} movies in the libraries that use {name} are matched by it");
+            this.Info($"Library: {matched} of {movies.Count} movies in the libraries that use {name} are matched by it");
 
             var unmatched = movies.Where(o => !o.ProviderIds.ContainsKey(name)).OrderByDescending(o => o.DateCreated).Take(LibrarySampleSize).ToList();
             if (unmatched.Any())
             {
-                Info($"Library: trying the {unmatched.Count} newest unmatched movies (dry run, nothing is saved)");
+                this.Info($"Library: trying the {unmatched.Count} newest unmatched movies (dry run, nothing is saved)");
             }
 
             var provider = new MovieProvider();
@@ -375,18 +411,35 @@ namespace PhoenixAdult.ScheduledTasks
                     {
                         var best = results.First();
                         best.ProviderIds.TryGetValue(name, out var id);
-                        Info($"OK \"{movie.Name}\": would match {id} \"{best.Name}\", refresh its metadata to apply");
+                        this.Info($"OK \"{movie.Name}\": would match {id} \"{best.Name}\", refresh its metadata to apply");
                     }
                     else
                     {
-                        Warning($"NO MATCH \"{movie.Name}\" ({movie.Path}): rename the file to its JAV ID (ABC-123) or its site and title");
+                        this.Warning($"NO MATCH \"{movie.Name}\" ({movie.Path}): rename the file to its JAV ID (ABC-123) or its site and title");
                     }
                 }
                 catch (Exception e) when (!(e is OperationCanceledException) || !cancellationToken.IsCancellationRequested)
                 {
-                    Warning($"FAIL \"{movie.Name}\": {e.Message}");
+                    this.Warning($"FAIL \"{movie.Name}\": {e.Message}");
                 }
             }
+        }
+
+        private class Report
+        {
+            public DateTime Time { get; set; }
+
+            public bool Passed { get; set; }
+
+            public List<ReportLine> Lines { get; set; }
+        }
+
+        private class ReportLine
+        {
+            /// <summary>info, warning or error.</summary>
+            public string Level { get; set; }
+
+            public string Text { get; set; }
         }
     }
 }

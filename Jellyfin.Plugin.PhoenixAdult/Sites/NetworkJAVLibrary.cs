@@ -20,7 +20,9 @@ namespace PhoenixAdult.Sites
         public async Task<List<RemoteSearchResult>> Search(int[] siteNum, string searchTitle, DateTime? searchDate, CancellationToken cancellationToken)
         {
             var result = new List<RemoteSearchResult>();
-            if (siteNum == null || string.IsNullOrEmpty(searchTitle))
+
+            // JAVLibrary sits behind Cloudflare: without FlareSolverr every request fails.
+            if (siteNum == null || string.IsNullOrEmpty(searchTitle) || !await HTTP.IsFlareSolverrAvailable(cancellationToken).ConfigureAwait(false))
             {
                 return result;
             }
@@ -114,7 +116,7 @@ namespace PhoenixAdult.Sites
                 People = new List<PersonInfo>(),
             };
 
-            if (sceneID == null)
+            if (sceneID == null || !await HTTP.IsFlareSolverrAvailable(cancellationToken).ConfigureAwait(false))
             {
                 return result;
             }
@@ -189,7 +191,7 @@ namespace PhoenixAdult.Sites
         {
             var result = new List<RemoteImageInfo>();
 
-            if (sceneID == null)
+            if (sceneID == null || !await HTTP.IsFlareSolverrAvailable(cancellationToken).ConfigureAwait(false))
             {
                 return result;
             }

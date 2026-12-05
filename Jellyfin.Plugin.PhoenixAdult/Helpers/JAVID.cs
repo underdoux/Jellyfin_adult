@@ -13,6 +13,22 @@ namespace PhoenixAdult.Helpers
     {
         private static readonly Regex CodeRegex = new Regex(@"([a-z]+)(\d+)[a-z]?$", RegexOptions.Compiled);
 
+        /// <summary>Download site stamps such as "hhd800.com@" or "www.site.net-" in front of the code.</summary>
+        private static readonly Regex DomainRegex = new Regex(@"^.*@|[\w-]+\.(?:com|net|org|tv|cc|me|xyz|co|io|vip|top|club|info|la|in)(?![a-z])", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        /// <summary>"ABC-123", "ABC_123", "ABC-123-C", "ABC-123UC", "ABC-123-cd1": the label, the number and the optional subtitle/uncensored mark.</summary>
+        private static readonly Regex SeparatedCodeRegex = new Regex(@"(?<![a-z0-9])(?<label>[a-z]{2,6})(?<separator>[-_])(?<number>\d{2,5})(?!\d)(?:[-_]?(?<mark>uc|u|ch|c)(?![a-z0-9]))?", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        /// <summary>"ABC123" or "ABC00123C": only taken when no separated code is in the name.</summary>
+        private static readonly Regex JoinedCodeRegex = new Regex(@"(?<![a-z0-9])(?<label>[a-z]{2,6})(?<number>\d{3,5})(?:[-_]?(?<mark>uc|u|ch|c))?(?![a-z0-9])", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        /// <summary>Release and video words that look like a code, e.g. "HEVC265" or "DTS-51".</summary>
+        private static readonly HashSet<string> NotLabels = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "aac", "ac", "av", "avc", "bd", "bluray", "cd", "dd", "ddp", "disc", "divx", "dl", "dts", "dvd", "ep", "fhd", "flac", "hd", "hdr", "hevc",
+            "mp", "opus", "part", "pt", "rip", "sd", "sdr", "uhd", "vol", "vp", "web", "xvid",
+        };
+
         /// <summary>
         /// Labels whose DMM content ID starts with a number or "h_1234" before the label, e.g. "ABP-123" is "118abp00123".
         /// From https://github.com/dbghelp/JAV-Preview.
@@ -59,6 +75,49 @@ namespace PhoenixAdult.Helpers
             }
 
             return searchTitle.Trim().ToUpperInvariant();
+        }
+
+        /// <summary>
+        /// Finds the JAV code in a file name such as "hhd800.com@abc-123-C 1080p": gives "ABC-123" and the tags its mark stands for
+        /// ("-C" subtitled, "-UC" uncensored), or null when the name holds no code.
+        /// </summary>
+        public static (string javID, string[] tags)? FromFileName(string fileName)
+        {
+            if (string.IsNullOrWhiteSpace(fileName))
+            {
+                return null;
+            }
+
+            var name = DomainRegex.Replace(fileName, " ");
+            foreach (var regex in new[] { SeparatedCodeRegex, JoinedCodeRegex })
+            {
+                foreach (Match match in regex.Matches(name))
+                {
+                    var label = match.Groups["label"].Value;
+                    if (NotLabels.Contains(label) || !int.TryParse(match.Groups["number"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
+                    {
+                        continue;
+                    }
+
+                    // "Movie_2019" or "Vault2021" is a title and a year, not a code; "ABC-2019" is kept.
+                    var isYear = number >= 1900 && number <= 2099;
+                    if (isYear && match.Groups["separator"].Value != "-")
+                    {
+                        continue;
+                    }
+
+                    var javID = $"{label.ToUpperInvariant()}-{number.ToString(CultureInfo.InvariantCulture).PadLeft(3, '0')}";
+
+                    var mark = match.Groups["mark"].Value.ToLowerInvariant();
+                    var tags = mark == "c" || mark == "ch" ? new[] { "Subtitled" }
+                        : mark == "uc" || mark == "u" ? new[] { "Uncensored" }
+                        : Array.Empty<string>();
+
+                    return (javID, tags);
+                }
+            }
+
+            return null;
         }
 
         /// <summary>Best guess of the DMM content ID: "SSIS-001" becomes "ssis00001".</summary>

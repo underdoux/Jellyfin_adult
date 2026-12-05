@@ -41,7 +41,8 @@ namespace PhoenixAdult.Configuration
             this.ProxyLogin = string.Empty;
             this.ProxyPassword = string.Empty;
 
-            this.FlareSolverrURL = "http://localhost:8191/";
+            // Empty: FlareSolverr is optional and only JAVLibrary needs it.
+            this.FlareSolverrURL = string.Empty;
 
             this.DefaultSiteName = string.Empty;
             this.UseFilePath = false;
@@ -51,6 +52,8 @@ namespace PhoenixAdult.Configuration
 
             this.DMMApiID = string.Empty;
             this.DMMAffiliateID = string.Empty;
+
+            this.SelfTestReport = string.Empty;
 
             this.DisableActors = false;
             this.DisableGenres = false;
@@ -116,6 +119,9 @@ namespace PhoenixAdult.Configuration
         public GenresSortingStyle GenresSortingStyle { get; set; }
 
         public PreferedActorNameSource PreferedActorNameSource { get; set; }
+
+        /// <summary>Last Self Test run as JSON, shown on the settings page.</summary>
+        public string SelfTestReport { get; set; }
 
 #if __EMBY__
 #else

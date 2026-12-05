@@ -104,6 +104,12 @@ namespace PhoenixAdult.Helpers.Utils
 
         private static HttpClient NoRedirectHttp { get; set; }
 
+        private static HttpClient FlareSolverrCheckHttp { get; } = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+
+        private static DateTime FlareSolverrCheckedAt { get; set; } = DateTime.MinValue;
+
+        private static bool FlareSolverrAvailable { get; set; }
+
         public static string GetUserAgent()
             => "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36";
 
@@ -217,6 +223,54 @@ namespace PhoenixAdult.Helpers.Utils
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// True when a FlareSolverr URL is set and something answers there. The answer is kept 5 minutes, so a FlareSolverr that is
+        /// not running costs one quick check instead of a failed request with a long error for every file.
+        /// </summary>
+        public static async Task<bool> IsFlareSolverrAvailable(CancellationToken cancellationToken)
+        {
+            var url = Plugin.Instance.Configuration.FlareSolverrURL;
+            if (string.IsNullOrEmpty(url))
+            {
+                return false;
+            }
+
+            if (DateTime.UtcNow - FlareSolverrCheckedAt < TimeSpan.FromMinutes(5))
+            {
+                return FlareSolverrAvailable;
+            }
+
+            var available = false;
+            try
+            {
+                // Any answer from the server will do: "/v1" only takes POST, so ask the root.
+                using (var response = await FlareSolverrCheckHttp.GetAsync(new Uri(new Uri(url), "/"), cancellationToken).ConfigureAwait(false))
+                {
+                    available = true;
+                }
+            }
+            catch (UriFormatException)
+            {
+                Logger.Warning($"FlareSolverr URL \"{url}\" is not a valid URL");
+            }
+            catch (HttpRequestException)
+            {
+            }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+            }
+
+            if (!available)
+            {
+                Logger.Warning($"FlareSolverr does not answer at \"{url}\", sites behind Cloudflare (JAVLibrary) are skipped for 5 minutes");
+            }
+
+            FlareSolverrAvailable = available;
+            FlareSolverrCheckedAt = DateTime.UtcNow;
+
+            return available;
         }
 
         public static async Task<HTTPResponse> Request(string url, HttpMethod method, HttpContent param, CancellationToken cancellationToken, IDictionary<string, string> headers = null, IDictionary<string, string> cookies = null)

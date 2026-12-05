@@ -9,6 +9,15 @@
             <div class="content-primary">
                 <h1>PhoenixAdult</h1>
                 <p>This metadata agent helps fill Jellyfin/Emby with information for your adult videos by pulling from the original site.</p>
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">Self Test</h2>
+                    <div class="fieldDescription">Checks the database, the library settings and every JAV source, then tries to match a few files of the libraries that use the plugin. Nothing in the library is changed.</div>
+                    <button is="emby-button" type="button" id="runSelfTest" class="raised emby-button" style="margin-top:1em;">
+                        <span>Run Self Test</span>
+                    </button>
+                    <p id="selfTestStatus" role="status" aria-live="polite"></p>
+                    <ul id="selfTestLines" style="list-style:none;padding:0;margin:0 0 2em 0;"></ul>
+                </div>
                 <form id="phoenixAdultConfigForm">
                     <div class="checkboxContainer checkboxContainer-withDescripton">
                         <label class="emby-checkbox-label">
@@ -24,7 +33,8 @@
                     </div>
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="FlareSolverrURL">FlareSolverr URL</label>
-                        <input id="FlareSolverrURL" name="FlareSolverrURL" type="text" is="emby-input" />
+                        <input id="FlareSolverrURL" name="FlareSolverrURL" type="text" is="emby-input" placeholder="http://localhost:8191/" />
+                        <div class="fieldDescription">Optional. Only sites behind Cloudflare, such as JAVLibrary, need it. Leave empty when FlareSolverr is not running: those sites are then skipped instead of failing. Takes effect after a restart.</div>
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescripton">
                         <label class="emby-checkbox-label">
@@ -145,6 +155,111 @@
                     return document.querySelector('#' + id);
                 }
 
+                var selfTestKey = 'PhoenixAdultSelfTest';
+                var lineStyles = {
+                    ok: { mark: '\u2713', label: 'OK', color: '#52b54b' },
+                    info: { mark: '\u2022', label: 'Info', color: 'inherit' },
+                    warning: { mark: '!', label: 'Warning', color: '#e0a800' },
+                    error: { mark: '\u2717', label: 'Problem', color: '#cc3333' }
+                };
+
+                function setSelfTestStatus(text, color) {
+                    var status = field('selfTestStatus');
+                    status.textContent = text;
+                    status.style.color = color || 'inherit';
+                }
+
+                function renderSelfTest(json) {
+                    var list = field('selfTestLines');
+                    var report = null;
+                    list.innerHTML = '';
+                    try {
+                        report = json ? JSON.parse(json) : null;
+                    } catch (e) {
+                        report = null;
+                    }
+
+                    if (!report) {
+                        setSelfTestStatus('Not run yet.');
+                        return;
+                    }
+
+                    setSelfTestStatus((report.Passed ? 'Passed' : 'Failed, see the problems below') + ' \u2014 ' + new Date(report.Time).toLocaleString(), report.Passed ? lineStyles.ok.color : lineStyles.error.color);
+
+                    (report.Lines || []).forEach(function (line) {
+                        var style = line.Level === 'info' ? (/^OK /.test(line.Text) ? lineStyles.ok : lineStyles.info) : (lineStyles[line.Level] || lineStyles.info);
+                        var item = document.createElement('li');
+                        var mark = document.createElement('span');
+                        var text = document.createElement('span');
+
+                        item.style.cssText = 'display:flex;gap:.6em;padding:.25em 0;word-break:break-word;';
+                        mark.textContent = style.mark;
+                        mark.setAttribute('role', 'img');
+                        mark.setAttribute('aria-label', style.label);
+                        mark.style.cssText = 'flex:0 0 1em;font-weight:bold;color:' + style.color + ';';
+                        // Site titles come from the internet: set as text, never as HTML.
+                        text.textContent = line.Text;
+
+                        item.appendChild(mark);
+                        item.appendChild(text);
+                        list.appendChild(item);
+                    });
+                }
+
+                function loadSelfTest() {
+                    return ApiClient.getPluginConfiguration(pluginUniqueId).then(function (config) {
+                        renderSelfTest(config.SelfTestReport);
+                    });
+                }
+
+                function lastRunEnd(task) {
+                    return task.LastExecutionResult ? task.LastExecutionResult.EndTimeUtc : null;
+                }
+
+                function waitForSelfTest(taskId, previousEnd) {
+                    var started = Date.now();
+                    return new Promise(function (resolve, reject) {
+                        function poll() {
+                            setTimeout(function () {
+                                ApiClient.getScheduledTask(taskId).then(function (task) {
+                                    if (task.State === 'Idle' && lastRunEnd(task) !== previousEnd) {
+                                        resolve();
+                                    } else if (Date.now() - started > 10 * 60 * 1000) {
+                                        reject(new Error('still running after 10 minutes'));
+                                    } else {
+                                        poll();
+                                    }
+                                }, reject);
+                            }, 2000);
+                        }
+
+                        poll();
+                    });
+                }
+
+                field('runSelfTest').addEventListener('click', function () {
+                    var button = field('runSelfTest');
+                    button.disabled = true;
+                    field('selfTestLines').innerHTML = '';
+                    setSelfTestStatus('Running, this takes up to a minute\u2026');
+
+                    ApiClient.getScheduledTasks({ isHidden: false }).then(function (tasks) {
+                        var task = tasks.filter(function (o) { return o.Key === selfTestKey; })[0];
+                        if (!task) {
+                            throw new Error('the Self Test task was not found, restart the server after updating the plugin');
+                        }
+
+                        var previousEnd = lastRunEnd(task);
+                        return ApiClient.startScheduledTask(task.Id).then(function () {
+                            return waitForSelfTest(task.Id, previousEnd);
+                        });
+                    }).then(loadSelfTest).catch(function (e) {
+                        setSelfTestStatus('Could not run the Self Test: ' + ((e && e.message) || e), lineStyles.error.color);
+                    }).then(function () {
+                        button.disabled = false;
+                    });
+                });
+
                 function updateImageSizeState() {
                     field('DisableImageSize').disabled = field('DisableImageValidation').checked;
                 }
@@ -159,6 +274,7 @@
                         selectFields.forEach(function (id) { field(id).value = config[id]; });
                         field('ProxyPort').value = config.ProxyPort || 0;
                         updateImageSizeState();
+                        renderSelfTest(config.SelfTestReport);
                         Dashboard.hideLoadingMsg();
                     }).catch(function () {
                         Dashboard.hideLoadingMsg();

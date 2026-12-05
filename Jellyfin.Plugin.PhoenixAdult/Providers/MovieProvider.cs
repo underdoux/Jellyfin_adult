@@ -326,6 +326,8 @@ namespace PhoenixAdult.Providers
                         result.Item.Genres = Genres.Cleanup(result.Item.Genres, result.Item.Name, result.People);
                     }
 
+                    AddFileTags(result.Item, info);
+
                     if (!string.IsNullOrEmpty(result.Item.ExternalId))
                     {
                         result.Item.ProviderIds.Update(this.Name + "URL", result.Item.ExternalId);
@@ -343,6 +345,23 @@ namespace PhoenixAdult.Providers
 #endif
         {
             return Helper.GetImageResponse(url, cancellationToken);
+        }
+
+        /// <summary>"ABC-123-C.mp4" gets the tag "Subtitled" and "ABC-123-UC.mp4" the tag "Uncensored", when the file is the matched title.</summary>
+        private static void AddFileTags(BaseItem item, MovieInfo info)
+        {
+#if __EMBY__
+            var fileName = info.Name;
+#else
+            var fileName = string.IsNullOrEmpty(info.Path) ? info.Name : Path.GetFileNameWithoutExtension(info.Path);
+#endif
+            var fileID = JAVID.FromFileName(fileName);
+            if (fileID == null || !fileID.Value.tags.Any() || !JAVID.IsSame(fileID.Value.javID, item.OriginalTitle))
+            {
+                return;
+            }
+
+            item.Tags = (item.Tags ?? Array.Empty<string>()).Concat(fileID.Value.tags).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         }
     }
 }
