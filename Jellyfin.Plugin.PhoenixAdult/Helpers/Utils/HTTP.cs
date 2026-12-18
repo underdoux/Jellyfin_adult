@@ -19,11 +19,6 @@ namespace PhoenixAdult.Helpers.Utils
     {
         static HTTP()
         {
-            CloudflareHandler = new ClearanceHandler(Plugin.Instance.Configuration.FlareSolverrURL)
-            {
-                MaxTimeout = (int)TimeSpan.FromSeconds(120).TotalMilliseconds,
-            };
-
             if (Plugin.Instance.Configuration.ProxyEnable && !string.IsNullOrEmpty(Plugin.Instance.Configuration.ProxyHost) && Plugin.Instance.Configuration.ProxyPort > 0)
             {
                 Logger.Info("Proxy Enabled");
@@ -32,7 +27,6 @@ namespace PhoenixAdult.Helpers.Utils
                 if (string.IsNullOrEmpty(Plugin.Instance.Configuration.ProxyLogin) || string.IsNullOrEmpty(Plugin.Instance.Configuration.ProxyPassword))
                 {
                     proxy.Add(new ProxyInfo(Plugin.Instance.Configuration.ProxyHost, Plugin.Instance.Configuration.ProxyPort));
-                    CloudflareHandler.ProxyUrl = $"socks5://{Plugin.Instance.Configuration.ProxyHost}:{Plugin.Instance.Configuration.ProxyPort}";
                 }
                 else
                 {
@@ -41,7 +35,11 @@ namespace PhoenixAdult.Helpers.Utils
                         Plugin.Instance.Configuration.ProxyPort,
                         Plugin.Instance.Configuration.ProxyLogin,
                         Plugin.Instance.Configuration.ProxyPassword));
+                    FlareSolverrProxyUsername = Plugin.Instance.Configuration.ProxyLogin;
+                    FlareSolverrProxyPassword = Plugin.Instance.Configuration.ProxyPassword;
                 }
+
+                FlareSolverrProxyUrl = $"socks5://{Plugin.Instance.Configuration.ProxyHost}:{Plugin.Instance.Configuration.ProxyPort}";
 
                 Proxy = new HttpToSocks5Proxy(proxy.ToArray());
             }
@@ -52,27 +50,32 @@ namespace PhoenixAdult.Helpers.Utils
                 Proxy = Proxy,
             };
 
+            var noRedirectHandler = new HttpClientHandler()
+            {
+                AllowAutoRedirect = false,
+                Proxy = Proxy,
+            };
+
             if (Plugin.Instance.Configuration.DisableSSLCheck)
             {
                 HttpHandler.ServerCertificateCustomValidationCallback += (sender, certificate, chain, errors) => true;
+                noRedirectHandler.ServerCertificateCustomValidationCallback += (sender, certificate, chain, errors) => true;
             }
+
+            NoRedirectHttp = new HttpClient(noRedirectHandler)
+            {
+                Timeout = TimeSpan.FromSeconds(30),
+            };
 
             if (!Plugin.Instance.Configuration.DisableCaching)
             {
                 Logger.Debug("Caching Enabled");
                 CacheHandler = new InMemoryCacheHandler(HttpHandler, CacheExpirationProvider.CreateSimple(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(5)));
-                CloudflareHandler.InnerHandler = CacheHandler;
             }
             else
             {
                 Logger.Debug("Caching Disabled");
-                CloudflareHandler.InnerHandler = HttpHandler;
             }
-
-            Http = new HttpClient(CloudflareHandler)
-            {
-                Timeout = TimeSpan.FromSeconds(120),
-            };
         }
 
         private static CookieContainer CookieContainer { get; } = new CookieContainer();
@@ -83,9 +86,28 @@ namespace PhoenixAdult.Helpers.Utils
 
         private static InMemoryCacheHandler CacheHandler { get; set; }
 
-        private static ClearanceHandler CloudflareHandler { get; set; }
+        private static string FlareSolverrProxyUrl { get; set; }
+
+        private static string FlareSolverrProxyUsername { get; set; }
+
+        private static string FlareSolverrProxyPassword { get; set; }
+
+        private static object HttpLock { get; } = new object();
+
+        /// <summary>The FlareSolverr URL <see cref="Http"/> was made with.</summary>
+        private static string HttpFlareSolverrURL { get; set; }
 
         private static HttpClient Http { get; set; }
+
+        private static HttpClient NoRedirectHttp { get; set; }
+
+        private static HttpClient FlareSolverrCheckHttp { get; } = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+
+        private static DateTime FlareSolverrCheckedAt { get; set; } = DateTime.MinValue;
+
+        private static string FlareSolverrCheckedURL { get; set; }
+
+        private static bool FlareSolverrAvailable { get; set; }
 
         public static string GetUserAgent()
             => "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36";
@@ -139,7 +161,7 @@ namespace PhoenixAdult.Helpers.Utils
             HttpResponseMessage response = null;
             try
             {
-                response = await Http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                response = await GetHttp().SendAsync(request, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception e)
             {
@@ -170,6 +192,87 @@ namespace PhoenixAdult.Helpers.Utils
             return result;
         }
 
+        /// <summary>
+        /// Sends a HEAD request that does not follow redirects and is never cached, so a site that redirects missing files
+        /// to a placeholder (DMM does) reports them as missing.
+        /// </summary>
+        public static async Task<bool> ExistsWithoutRedirect(string url, CancellationToken cancellationToken)
+        {
+            Logger.Debug($"Checking \"{url}\"");
+
+            try
+            {
+                using (var request = new HttpRequestMessage(HttpMethod.Head, new Uri(url)))
+                {
+                    request.Headers.TryAddWithoutValidation("User-Agent", GetUserAgent());
+
+                    using (var response = await NoRedirectHttp.SendAsync(request, cancellationToken).ConfigureAwait(false))
+                    {
+                        return response.IsSuccessStatusCode;
+                    }
+                }
+            }
+            catch (HttpRequestException e)
+            {
+                Logger.Error($"Request error: {e.Message}");
+            }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                Logger.Error($"Request timed out: \"{url}\"");
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// True when a FlareSolverr URL is set and something answers there. The answer is kept 5 minutes, so a FlareSolverr that is
+        /// not running costs one quick check instead of a failed request with a long error for every file.
+        /// </summary>
+        public static async Task<bool> IsFlareSolverrAvailable(CancellationToken cancellationToken)
+        {
+            var url = Plugin.Instance.Configuration.FlareSolverrURL;
+            if (string.IsNullOrEmpty(url))
+            {
+                return false;
+            }
+
+            if (url == FlareSolverrCheckedURL && DateTime.UtcNow - FlareSolverrCheckedAt < TimeSpan.FromMinutes(5))
+            {
+                return FlareSolverrAvailable;
+            }
+
+            var available = false;
+            try
+            {
+                // Any answer from the server will do: "/v1" only takes POST, so ask the root.
+                using (var response = await FlareSolverrCheckHttp.GetAsync(new Uri(new Uri(url), "/"), cancellationToken).ConfigureAwait(false))
+                {
+                    available = true;
+                }
+            }
+            catch (UriFormatException)
+            {
+                Logger.Warning($"FlareSolverr URL \"{url}\" is not a valid URL");
+            }
+            catch (HttpRequestException)
+            {
+            }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+            }
+
+            if (!available)
+            {
+                Logger.Warning($"FlareSolverr does not answer at \"{url}\", sites behind Cloudflare (JAVLibrary) are skipped for 5 minutes");
+            }
+
+            FlareSolverrAvailable = available;
+            FlareSolverrCheckedAt = DateTime.UtcNow;
+            FlareSolverrCheckedURL = url;
+
+            return available;
+        }
+
         public static async Task<HTTPResponse> Request(string url, HttpMethod method, HttpContent param, CancellationToken cancellationToken, IDictionary<string, string> headers = null, IDictionary<string, string> cookies = null)
             => await Request(url, method, param, headers, cookies, cancellationToken).ConfigureAwait(false);
 
@@ -178,6 +281,56 @@ namespace PhoenixAdult.Helpers.Utils
 
         public static async Task<HTTPResponse> Request(string url, CancellationToken cancellationToken, IDictionary<string, string> headers = null, IDictionary<string, string> cookies = null)
             => await Request(url, null, null, headers, cookies, cancellationToken).ConfigureAwait(false);
+
+        /// <summary>
+        /// The client for site requests, which hands Cloudflare challenges to FlareSolverr. FlareSolverrSharp only takes the URL when it is
+        /// made, so a new client is made when the setting changes: a new URL works at once, without a restart.
+        /// </summary>
+        private static HttpClient GetHttp()
+        {
+            var url = Plugin.Instance.Configuration.FlareSolverrURL ?? string.Empty;
+
+            lock (HttpLock)
+            {
+                if (Http == null || url != HttpFlareSolverrURL)
+                {
+                    ClearanceHandler cloudflareHandler;
+                    try
+                    {
+                        cloudflareHandler = new ClearanceHandler(url);
+                    }
+                    catch (Exception e)
+                    {
+                        // A mistyped URL must not stop the sites that need no FlareSolverr.
+                        Logger.Warning($"FlareSolverr URL \"{url}\" can not be used: {e.Message}");
+                        cloudflareHandler = new ClearanceHandler(string.Empty);
+                    }
+
+                    cloudflareHandler.MaxTimeout = (int)TimeSpan.FromSeconds(120).TotalMilliseconds;
+                    cloudflareHandler.InnerHandler = (HttpMessageHandler)CacheHandler ?? HttpHandler;
+
+                    if (!string.IsNullOrEmpty(FlareSolverrProxyUrl))
+                    {
+                        cloudflareHandler.ProxyUrl = FlareSolverrProxyUrl;
+                    }
+
+                    if (!string.IsNullOrEmpty(FlareSolverrProxyUsername))
+                    {
+                        cloudflareHandler.ProxyUsername = FlareSolverrProxyUsername;
+                        cloudflareHandler.ProxyPassword = FlareSolverrProxyPassword;
+                    }
+
+                    // The old client is left undisposed: requests may still run on it, and disposing it would dispose the shared inner handler.
+                    Http = new HttpClient(cloudflareHandler, false)
+                    {
+                        Timeout = TimeSpan.FromSeconds(120),
+                    };
+                    HttpFlareSolverrURL = url;
+                }
+
+                return Http;
+            }
+        }
 
         internal struct HTTPResponse
         {

@@ -26,7 +26,10 @@ namespace PhoenixAdult.Sites
             }
 
             var provider = new MovieProvider();
-            var siteList = new List<string> { "JAVLibrary", "R18" };
+
+            // r18.dev first (English, no Cloudflare), then the official FANZA API (only when configured), then javdatabase.com,
+            // then JAVLibrary (needs FlareSolverr), and last the DMM image server, which gives only the cover and screenshots.
+            var siteList = new List<string> { "R18Dev", "FANZA", "JAVDatabase", "JAVLibrary", "DMMImages" };
 
             foreach (var site in siteList)
             {
@@ -66,6 +69,7 @@ namespace PhoenixAdult.Sites
 
             var res = await provider.GetMetadata(info, cancellationToken).ConfigureAwait(false);
             result.Item = res.Item;
+            result.People = res.People;
 
             return result;
         }

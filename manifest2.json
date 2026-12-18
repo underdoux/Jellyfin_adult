@@ -1,18 +1,83 @@
 [
     {
-        "category": "Metadata",
-        "guid": "8f97371f-8617-463c-9859-a33072182494",
+        "guid": "dc40637f-6ebd-4a34-b8a1-8799629120cf",
         "name": "PhoenixAdult",
-        "description": "This metadata provider helps fill Jellyfin/Emby with information for your adult videos by pulling from the original site.",
-        "owner": "DirtyRacer",
-        "overview": "Manage Your Adult Videos in Jellyfin/Emby",
+        "description": "This metadata provider helps fill Jellyfin with information for your adult videos by pulling from the original site.",
+        "overview": "Manage Your Adult Videos in Jellyfin",
+        "owner": "underdoux",
+        "category": "Metadata",
         "versions": [
             {
-                "changelog": "Added Latest Jellyfin Support (10.8.0); Added Latest Emby Support (4.7); Minor Changes",
-                "targetAbi": "10.8.0.0",
-                "sourceUrl": "https://github.com/underdoux/Jellyfin_adult/raw/main/Jellyfin.Plugin.PhoenixAdult.zip",
-                "timestamp": "2022-06-21T21:24:12Z",
-                "version": "2.7.0.47"
+                "version": "12.0.8.0",
+                "changelog": "A changed FlareSolverr URL is used at once, without restarting Jellyfin. Fixes JAVLibrary failing after the URL was corrected until the next restart.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/underdoux/Jellyfin_adult/releases/download/v12.0.8.0/Jellyfin.Plugin.PhoenixAdult_12.0.8.0.zip",
+                "checksum": "4e439ee1361ae9a92a34bcee37b38d0f",
+                "timestamp": "2026-12-05T07:12:38Z"
+            },
+            {
+                "version": "12.0.7.0",
+                "changelog": "Privacy fix: the Self Test report on the settings page no longer contains file names or folder paths (they stay in the admin-only log).",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/underdoux/Jellyfin_adult/releases/download/v12.0.7.0/Jellyfin.Plugin.PhoenixAdult_12.0.7.0.zip",
+                "checksum": "44851fe947f26fb38a2daba6c7532f9d",
+                "timestamp": "2026-12-05T06:19:25Z"
+            },
+            {
+                "version": "12.0.6.0",
+                "changelog": "JAV codes are found in longer file names (ABC-123-C, ABC123, site.com@ABC-123) and -C/-UC add Subtitled/Uncensored tags. FlareSolverr is optional: JAVLibrary is skipped when it is not set or not running. Run Self Test button on the plugin settings page.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/underdoux/Jellyfin_adult/releases/download/v12.0.6.0/Jellyfin.Plugin.PhoenixAdult_12.0.6.0.zip",
+                "checksum": "47a44fb02348b742676080ec0eb2add2",
+                "timestamp": "2026-12-05T06:06:39Z"
+            },
+            {
+                "version": "12.0.5.0",
+                "changelog": "Self Test now only tries files from libraries that use PhoenixAdult, so movies from other libraries no longer show NO MATCH.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/underdoux/Jellyfin_adult/releases/download/v12.0.5.0/Jellyfin.Plugin.PhoenixAdult_12.0.5.0.zip",
+                "checksum": "32f7a460c2d795e207f8fbf3add3f5f4",
+                "timestamp": "2026-12-05T05:20:06Z"
+            },
+            {
+                "version": "12.0.4.0",
+                "changelog": "Add Self Test scheduled task: checks the database, library settings and every JAV source, and dry-runs matching on library files. Results in the log under [SelfTest].",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/underdoux/Jellyfin_adult/releases/download/v12.0.4.0/Jellyfin.Plugin.PhoenixAdult_12.0.4.0.zip",
+                "checksum": "a99c396221d53a763268ba9bfaed22ed",
+                "timestamp": "2026-12-05T05:01:38Z"
+            },
+            {
+                "version": "12.0.3.0",
+                "changelog": "New JAV sources: JAVDatabase (English metadata from javdatabase.com, no FlareSolverr) and DMMImages (cover and screenshots from the DMM image server as last fallback). JAV order is now R18Dev, FANZA, JAVDatabase, JAVLibrary, DMMImages. Includes the startup hang fix from 12.0.2.0.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/underdoux/Jellyfin_adult/releases/download/v12.0.3.0/Jellyfin.Plugin.PhoenixAdult_12.0.3.0.zip",
+                "checksum": "a3bab6b740c3891d94e2e7ad89cc47a9",
+                "timestamp": "2026-12-05T04:25:23Z"
+            },
+            {
+                "version": "12.0.2.0",
+                "changelog": "Bug fixes",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/underdoux/Jellyfin_adult/releases/download/v12.0.2.0/Jellyfin.Plugin.PhoenixAdult_12.0.2.0.zip",
+                "checksum": "bde7c1a42e1b80027e660ef3f305a8be",
+                "timestamp": "2026-12-05T02:17:46Z"
+            },
+            {
+                "version": "12.0.1.0",
+                "changelog": "Bug fixes",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/underdoux/Jellyfin_adult/releases/download/v12.0.1.0/Jellyfin.Plugin.PhoenixAdult_12.0.1.0.zip",
+                "checksum": "c4ce6a77e99a0efb4270ffd66d79d9cc",
+                "timestamp": "2026-12-04T23:52:49Z"
+            },
+            {
+                "version": "12.0.0.0",
+                "changelog": "Bug fixes",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/underdoux/Jellyfin_adult/releases/download/v12.0.0.0/Jellyfin.Plugin.PhoenixAdult_12.0.0.0.zip",
+                "checksum": "8f5ffd8b27c246b9cbde9a400a4a9b5f",
+                "timestamp": "2026-12-04T23:28:26Z"
             }
         ]
     }

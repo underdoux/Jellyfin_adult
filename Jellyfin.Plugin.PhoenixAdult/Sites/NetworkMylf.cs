@@ -240,7 +240,7 @@ namespace PhoenixAdult.Sites
                 if (actorData != null)
                 {
                     actorPhotoURL = (string)actorData["modelsContent"][actorID]["img"];
-                    result.People.Add(new PersonInfo
+                    result.AddActor(new PersonInfo
                     {
                         Name = actorName,
                         ImageUrl = actorPhotoURL,

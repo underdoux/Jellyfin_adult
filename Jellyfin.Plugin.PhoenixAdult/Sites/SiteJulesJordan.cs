@@ -154,7 +154,7 @@ namespace PhoenixAdult.Sites
                     }
                 }
 
-                result.People.Add(actor);
+                result.AddActor(actor);
             }
 
             return result;

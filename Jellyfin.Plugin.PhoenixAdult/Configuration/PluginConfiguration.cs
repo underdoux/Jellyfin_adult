@@ -41,13 +41,19 @@ namespace PhoenixAdult.Configuration
             this.ProxyLogin = string.Empty;
             this.ProxyPassword = string.Empty;
 
-            this.FlareSolverrURL = "http://localhost:8191/";
+            // Empty: FlareSolverr is optional and only JAVLibrary needs it.
+            this.FlareSolverrURL = string.Empty;
 
             this.DefaultSiteName = string.Empty;
             this.UseFilePath = false;
 
             this.UseMetadataAPI = true;
             this.MetadataAPIToken = string.Empty;
+
+            this.DMMApiID = string.Empty;
+            this.DMMAffiliateID = string.Empty;
+
+            this.SelfTestReport = string.Empty;
 
             this.DisableActors = false;
             this.DisableGenres = false;
@@ -94,6 +100,10 @@ namespace PhoenixAdult.Configuration
 
         public string MetadataAPIToken { get; set; }
 
+        public string DMMApiID { get; set; }
+
+        public string DMMAffiliateID { get; set; }
+
         public bool DisableActors { get; set; }
 
         public bool DisableGenres { get; set; }
@@ -110,6 +120,9 @@ namespace PhoenixAdult.Configuration
 
         public PreferedActorNameSource PreferedActorNameSource { get; set; }
 
+        /// <summary>Last Self Test run as JSON, shown on the settings page.</summary>
+        public string SelfTestReport { get; set; }
+
 #if __EMBY__
 #else
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0060:Remove unused parameter", Justification = "Required")]
@@ -117,13 +130,15 @@ namespace PhoenixAdult.Configuration
         {
             var configuration = Plugin.Instance.Configuration;
 
-            configuration.DefaultSiteName = configuration.DefaultSiteName.Trim();
-            configuration.FlareSolverrURL = configuration.FlareSolverrURL.Trim();
-            configuration.MetadataAPIToken = configuration.MetadataAPIToken.Trim();
+            configuration.DefaultSiteName = configuration.DefaultSiteName?.Trim() ?? string.Empty;
+            configuration.FlareSolverrURL = configuration.FlareSolverrURL?.Trim() ?? string.Empty;
+            configuration.MetadataAPIToken = configuration.MetadataAPIToken?.Trim() ?? string.Empty;
+            configuration.DMMApiID = configuration.DMMApiID?.Trim() ?? string.Empty;
+            configuration.DMMAffiliateID = configuration.DMMAffiliateID?.Trim() ?? string.Empty;
 
-            configuration.ProxyHost = configuration.ProxyHost.Trim();
-            configuration.ProxyLogin = configuration.ProxyLogin.Trim();
-            configuration.ProxyPassword = configuration.ProxyPassword.Trim();
+            configuration.ProxyHost = configuration.ProxyHost?.Trim() ?? string.Empty;
+            configuration.ProxyLogin = configuration.ProxyLogin?.Trim() ?? string.Empty;
+            configuration.ProxyPassword = configuration.ProxyPassword?.Trim() ?? string.Empty;
 
             Plugin.Instance.SaveConfiguration(configuration);
         }

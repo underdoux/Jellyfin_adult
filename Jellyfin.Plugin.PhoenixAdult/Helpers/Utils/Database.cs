@@ -1,15 +1,24 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace PhoenixAdult.Helpers.Utils
 {
     internal static class Database
     {
         private static readonly string DatabasePath = Path.Combine(Plugin.Instance.DataFolderPath, "data");
+
+        private static readonly string[] DatabaseFiles = { "SiteList.json", "Actors.json", "Genres.json" };
+
+        static Database()
+        {
+            LoadAll();
+        }
 
         public static SiteListStructure SiteList { get; set; }
 
@@ -27,8 +36,19 @@ namespace PhoenixAdult.Helpers.Utils
 
             var encoding = new UTF8Encoding(false);
             var http = await HTTP.Request(url, cancellationToken).ConfigureAwait(false);
-            if (http.IsOK)
+            if (http.IsOK && !string.IsNullOrEmpty(http.Content))
             {
+                try
+                {
+                    JToken.Parse(http.Content);
+                }
+                catch (JsonException e)
+                {
+                    Logger.Error($"Database file \"{fileName}\" is not valid JSON, skipped: {e.Message}");
+
+                    return false;
+                }
+
                 Logger.Info($"Database file \"{fileName}\" downloaded successfully");
                 File.WriteAllText(Path.Combine(DatabasePath, fileName), http.Content, encoding);
 
@@ -38,16 +58,19 @@ namespace PhoenixAdult.Helpers.Utils
             return false;
         }
 
+        public static void EnsureLoaded()
+        {
+            if (SiteList.Sites == null || Actors.ActorsReplace == null || Genres.GenresReplace == null)
+            {
+                LoadAll();
+            }
+        }
+
         public static void LoadAll()
         {
-            if (Directory.Exists(DatabasePath))
+            foreach (var fileName in DatabaseFiles)
             {
-                foreach (var filePath in Directory.GetFiles(DatabasePath, "*.json"))
-                {
-                    var fileName = Path.GetFileName(filePath);
-
-                    Load(fileName);
-                }
+                Load(fileName);
             }
         }
 
@@ -67,23 +90,66 @@ namespace PhoenixAdult.Helpers.Utils
             var filePath = Path.Combine(DatabasePath, fileName);
             if (File.Exists(filePath))
             {
-                var data = File.ReadAllText(filePath, encoding);
-                switch (fileName)
+                try
                 {
-                    case "SiteList.json":
-                        SiteList = JsonConvert.DeserializeObject<SiteListStructure>(data, serializer);
-                        break;
+                    Parse(fileName, File.ReadAllText(filePath, encoding), serializer);
 
-                    case "Actors.json":
-                        Actors = JsonConvert.DeserializeObject<ActorsStructure>(data, serializer);
-                        break;
+                    return;
+                }
+                catch (Exception e)
+                {
+                    Logger.Error($"Database file \"{filePath}\" is corrupted, using bundled copy: {e.Message}");
+                }
+            }
 
-                    case "Genres.json":
-                        Genres = JsonConvert.DeserializeObject<GenresStructure>(data, serializer);
-                        break;
+            try
+            {
+                var bundled = ReadBundled(fileName);
+                if (bundled != null)
+                {
+                    Parse(fileName, bundled, serializer);
+                }
+            }
+            catch (Exception e)
+            {
+                Logger.Error($"Bundled database file \"{fileName}\" could not be loaded: {e.Message}");
+            }
+        }
 
-                    default:
-                        break;
+        private static void Parse(string fileName, string data, JsonSerializerSettings serializer)
+        {
+            switch (fileName)
+            {
+                case "SiteList.json":
+                    SiteList = JsonConvert.DeserializeObject<SiteListStructure>(data, serializer);
+                    break;
+
+                case "Actors.json":
+                    Actors = JsonConvert.DeserializeObject<ActorsStructure>(data, serializer);
+                    break;
+
+                case "Genres.json":
+                    Genres = JsonConvert.DeserializeObject<GenresStructure>(data, serializer);
+                    break;
+
+                default:
+                    break;
+            }
+        }
+
+        private static string ReadBundled(string fileName)
+        {
+            var assembly = typeof(Database).Assembly;
+            using (var stream = assembly.GetManifestResourceStream($"{typeof(Plugin).Namespace}.Data.{fileName}"))
+            {
+                if (stream == null)
+                {
+                    return null;
+                }
+
+                using (var reader = new StreamReader(stream, new UTF8Encoding(false)))
+                {
+                    return reader.ReadToEnd();
                 }
             }
         }

@@ -132,7 +132,7 @@ namespace PhoenixAdult.Sites
                     res.ImageUrl = actorPhoto;
                 }
 
-                result.People.Add(res);
+                result.AddActor(res);
             }
 
             return result;

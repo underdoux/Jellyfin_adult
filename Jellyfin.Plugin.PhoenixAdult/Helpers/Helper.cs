@@ -279,12 +279,18 @@ namespace PhoenixAdult.Helpers
 
         public static string GetSiteNameFromTitle(string searchTitle)
         {
+            var fileID = JAVID.FromFileName(searchTitle);
             searchTitle = GetClearTitle(searchTitle, string.Empty);
 
             var splitedTitle = searchTitle.Split();
             if (splitedTitle.Length == 2 && int.TryParse(splitedTitle[1], out _) && splitedTitle[0].Length <= 7)
             {
                 searchTitle = $"JAV {splitedTitle[0]}-{splitedTitle[1]}";
+            }
+            else if (fileID != null)
+            {
+                // A code inside a longer name: "ABC-123-C", "hhd800.com@ABC-123", "ABC00123".
+                searchTitle = $"JAV {fileID.Value.javID}";
             }
             else
             {

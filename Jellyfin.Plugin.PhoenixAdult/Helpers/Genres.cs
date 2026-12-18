@@ -11,7 +11,7 @@ namespace PhoenixAdult.Helpers
 {
     internal static class Genres
     {
-        public static string[] Cleanup(string[] genresLink, string sceneName, List<PersonInfo> actors)
+        public static string[] Cleanup(string[] genresLink, string sceneName, IReadOnlyCollection<PersonInfo> actors)
         {
             var cleanedGenres = new List<string>();
 

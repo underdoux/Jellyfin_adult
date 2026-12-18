@@ -39,6 +39,11 @@ namespace PhoenixAdult.Providers
             {
                 var title = $"{siteName} {searchInfo.Name}";
                 var site = Helper.GetSiteFromTitle(title);
+                if (site.siteNum == null)
+                {
+                    continue;
+                }
+
                 string actorName = Helper.GetClearTitle(title, site.siteName);
 
                 Logger.Info($"site: {site.siteNum[0]}:{site.siteNum[1]} ({site.siteName})");
@@ -168,9 +173,12 @@ namespace PhoenixAdult.Providers
                 if (result.HasMetadata)
                 {
                     result.Item.ProviderIds.Update(this.Name, sceneID[this.Name]);
-                    result.Item.ProviderIds.Update(this.Name + "URL", result.Item.ExternalId);
+                    if (!string.IsNullOrEmpty(result.Item.ExternalId))
+                    {
+                        result.Item.ProviderIds.Update(this.Name + "URL", result.Item.ExternalId);
+                    }
 
-                    result.Item.OriginalTitle = WebUtility.HtmlDecode(result.Item.OriginalTitle);
+                    result.Item.OriginalTitle = WebUtility.HtmlDecode(result.Item.OriginalTitle ?? string.Empty);
                     var aliases = result.Item.OriginalTitle.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
                     var newAliases = new List<string>();
                     foreach (var name in aliases)
@@ -184,7 +192,7 @@ namespace PhoenixAdult.Providers
                     }
 
                     var bornPlaceList = new List<string>();
-                    if (result.Item.ProductionLocations.Any())
+                    if (result.Item.ProductionLocations != null && result.Item.ProductionLocations.Any())
                     {
                         foreach (var bornPlace in result.Item.ProductionLocations[0].Split(","))
                         {
