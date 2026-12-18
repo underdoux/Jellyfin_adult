@@ -37,7 +37,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="FlareSolverrSharp" Version="5.0.4" />
     <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
     <PackageReference Include="HttpClient.Caching" Version="1.3.7" />
     <PackageReference Include="HttpToSocks5Proxy" Version="1.4.0" />
@@ -47,12 +46,15 @@
   <!-- Jellyfin 12.x (net10.0). Server assemblies, SkiaSharp and Microsoft.Extensions.* are provided by the server at runtime. -->
   <ItemGroup Condition="'$(Configuration)'=='Debug' or '$(Configuration)'=='Release'">
     <PackageReference Include="Jellyfin.Controller" Version="12.0.0" />
+    <PackageReference Include="FlareSolverrSharp" Version="5.0.4" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.11" />
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(Configuration)'=='Debug.Emby' or '$(Configuration)'=='Release.Emby'">
     <PackageReference Include="MediaBrowser.Server.Core" Version="4.7.9" />
+    <!-- Keep 3.x for Emby: 4.0+ needs System.Text.Json 10, which the Emby (netstandard2.1) build can not ship. 3.x uses Newtonsoft.Json, which ILRepack already merges. Same API as 5.x. -->
+    <PackageReference Include="FlareSolverrSharp" Version="3.0.9" />
     <PackageReference Include="SkiaSharp" Version="2.88.8" />
   </ItemGroup>
 
