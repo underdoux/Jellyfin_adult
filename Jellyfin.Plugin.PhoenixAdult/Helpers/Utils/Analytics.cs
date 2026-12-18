@@ -60,8 +60,8 @@ namespace PhoenixAdult.Helpers.Utils
                 },
                 Error = new ErrorStructure
                 {
-                    Name = exception.Exception.Message,
-                    Text = exception.Exception.StackTrace,
+                    Name = exception.Exception?.Message,
+                    Text = exception.Exception?.StackTrace,
                 },
             };
 

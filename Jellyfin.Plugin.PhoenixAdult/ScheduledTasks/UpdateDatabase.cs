@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using MediaBrowser.Model.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using PhoenixAdult.Helpers;
 using PhoenixAdult.Helpers.Utils;
 
 namespace PhoenixAdult.ScheduledTasks
@@ -50,7 +51,7 @@ namespace PhoenixAdult.ScheduledTasks
 
                     progress?.Report((double)i / json.Count * 100);
 
-                    if (type == "file" && (!db.ContainsKey(fileName) || (string)db[fileName] != sha || !Database.IsExist(fileName)))
+                    if (type == "file" && fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && (!db.ContainsKey(fileName) || (string)db[fileName] != sha || !Database.IsExist(fileName)))
                     {
                         if (await Database.Download(url, fileName, cancellationToken).ConfigureAwait(false))
                         {
@@ -66,6 +67,10 @@ namespace PhoenixAdult.ScheduledTasks
                     }
                 }
             }
+            else
+            {
+                Logger.Warning("Database update failed, keeping the current database");
+            }
 
             Database.LoadAll();
 
@@ -77,9 +82,9 @@ namespace PhoenixAdult.ScheduledTasks
 
         public IEnumerable<TaskTriggerInfo> GetDefaultTriggers()
         {
-            yield return new TaskTriggerInfo { Type = TaskTriggerInfo.TriggerStartup };
+            yield return TaskTriggers.Startup();
 
-            yield return new TaskTriggerInfo { Type = TaskTriggerInfo.TriggerInterval, IntervalTicks = TimeSpan.FromHours(24).Ticks };
+            yield return TaskTriggers.Interval(TimeSpan.FromHours(24));
         }
     }
 }

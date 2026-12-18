@@ -52,18 +52,15 @@ namespace PhoenixAdult.Helpers.Utils
                     new AnalyticsExeption
                     {
                         Request = string.Join(" | ", cleanImages.Select(o => o.Url)),
+                        Exception = e,
                     }, cancellationToken).ConfigureAwait(false);
             }
-            finally
-            {
-                foreach (var task in tasks)
-                {
-                    var res = task.Result;
 
-                    if (res != null)
-                    {
-                        result.Add(res);
-                    }
+            foreach (var task in tasks)
+            {
+                if (task.Status == TaskStatus.RanToCompletion && task.Result != null)
+                {
+                    result.Add(task.Result);
                 }
             }
 
@@ -112,7 +109,8 @@ namespace PhoenixAdult.Helpers.Utils
             if (backdrops.Any())
             {
                 var firstBackdrop = backdrops.First();
-                if (firstBackdrop != null && clearImages.Where(o => o.Type == ImageType.Primary).First().Url == firstBackdrop.Url)
+                var firstPrimary = clearImages.FirstOrDefault(o => o.Type == ImageType.Primary);
+                if (firstPrimary != null && firstPrimary.Url == firstBackdrop.Url)
                 {
                     clearImages.Remove(firstBackdrop);
                     clearImages.Add(firstBackdrop);
@@ -140,27 +138,26 @@ namespace PhoenixAdult.Helpers.Utils
                 http = await HTTP.Request(item.Url, cancellationToken).ConfigureAwait(false);
                 if (http.IsOK)
                 {
-                    SKImage img = null;
-
                     try
                     {
-                        img = SKImage.FromEncodedData(http.ContentStream);
+                        using (var img = SKImage.FromEncodedData(http.ContentStream))
+                        {
+                            if (img != null && img.Width > 100)
+                            {
+                                return new RemoteImageInfo
+                                {
+                                    ProviderName = item.ProviderName,
+                                    Url = item.Url,
+                                    Type = item.Type,
+                                    Height = img.Height,
+                                    Width = img.Width,
+                                };
+                            }
+                        }
                     }
                     catch (Exception e)
                     {
                         Logger.Error($"ImageHelper error: \"{e}\"");
-                    }
-
-                    if (img != null && img.Width > 100)
-                    {
-                        return new RemoteImageInfo
-                        {
-                            ProviderName = item.ProviderName,
-                            Url = item.Url,
-                            Type = item.Type,
-                            Height = img.Height,
-                            Width = img.Width,
-                        };
                     }
                 }
             }
